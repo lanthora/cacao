@@ -101,22 +101,18 @@ export default {
         modalTitle: '路由配置',
         columns: {
             network: '网络',
-            devAddr: '设备地址',
-            devMask: '设备掩码',
+            device: '设备 CIDR',
             excludes: '排除地址',
-            dstAddr: '目标地址',
-            dstMask: '目标掩码',
+            destination: '目标 CIDR',
             nextHop: '下一跳',
             priority: '优先级',
             action: '操作'
         },
         placeholder: {
             network: '选择网络',
-            devAddr: '请输入设备地址',
-            devMask: '请输入设备掩码',
+            device: '请输入设备 CIDR，如 192.168.202.0/24',
             excludes: '请输入要排除的 CIDR',
-            dstAddr: '请输入目标地址',
-            dstMask: '请输入目标掩码',
+            destination: '请输入目标 CIDR，如 10.0.0.0/8',
             nextHop: '请输入下一跳',
             priority: '请输入优先级'
         }

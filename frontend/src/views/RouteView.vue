@@ -35,14 +35,8 @@
             </a-form-item>
             <a-form-item>
               <a-input 
-                v-model:value="routeDialogState.devaddr" 
-                :placeholder="$t('route.placeholder.devAddr')"
-              />
-            </a-form-item>
-            <a-form-item>
-              <a-input 
-                v-model:value="routeDialogState.devmask" 
-                :placeholder="$t('route.placeholder.devMask')"
+                v-model:value="routeDialogState.devcidr" 
+                :placeholder="$t('route.placeholder.device')"
               />
             </a-form-item>
             <a-form-item>
@@ -70,14 +64,8 @@
             </a-form-item>
             <a-form-item>
               <a-input 
-                v-model:value="routeDialogState.dstaddr" 
-                :placeholder="$t('route.placeholder.dstAddr')"
-              />
-            </a-form-item>
-            <a-form-item>
-              <a-input 
-                v-model:value="routeDialogState.dstmask" 
-                :placeholder="$t('route.placeholder.dstMask')"
+                v-model:value="routeDialogState.dstcidr" 
+                :placeholder="$t('route.placeholder.destination')"
               />
             </a-form-item>
             <a-form-item>
@@ -109,6 +97,53 @@ import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
 
+const parseIPv4 = (s) => {
+  const parts = String(s || '').trim().split('.')
+  if (parts.length !== 4) return null
+  const nums = parts.map((p) => Number(p))
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null
+  return nums
+}
+
+const maskToPrefix = (mask) => {
+  const nums = parseIPv4(mask)
+  if (!nums) return null
+  let prefix = 0
+  let zeroSeen = false
+  for (const octet of nums) {
+    for (let bit = 7; bit >= 0; bit--) {
+      if ((octet >> bit) & 1) {
+        if (zeroSeen) return null
+        prefix++
+      } else {
+        zeroSeen = true
+      }
+    }
+  }
+  return prefix
+}
+
+const parseCidr = (cidr) => {
+  const s = String(cidr || '').trim()
+  const slash = s.indexOf('/')
+  if (slash < 0) return null
+  const ip = parseIPv4(s.slice(0, slash))
+  const prefix = Number(s.slice(slash + 1))
+  if (!ip || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) return null
+  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0
+  const maskNums = [(mask >>> 24) & 255, (mask >>> 16) & 255, (mask >>> 8) & 255, mask & 255]
+  return {
+    addr: ip.map((n, i) => n & maskNums[i]).join('.'),
+    mask: maskNums.join('.')
+  }
+}
+
+const formatCidr = (addr, mask) => {
+  const prefix = maskToPrefix(mask)
+  if (prefix == null) return addr || ''
+  return `${addr}/${prefix}`
+}
+
 const routeColumns = computed(() => [
   {
     title: t('route.columns.network'),
@@ -121,16 +156,10 @@ const routeColumns = computed(() => [
     }
   },
   {
-    title: t('route.columns.devAddr'),
-    dataIndex: 'devaddr',
-    key: 'devaddr',
-    align: 'center'
-  },
-  {
-    title: t('route.columns.devMask'),
-    dataIndex: 'devmask',
-    key: 'devmask',
-    align: 'center'
+    title: t('route.columns.device'),
+    key: 'device',
+    align: 'center',
+    customRender: ({ record }) => formatCidr(record.devaddr, record.devmask)
   },
   {
     title: t('route.columns.excludes'),
@@ -143,16 +172,10 @@ const routeColumns = computed(() => [
     }
   },
   {
-    title: t('route.columns.dstAddr'),
-    dataIndex: 'dstaddr',
-    key: 'dstaddr',
-    align: 'center'
-  },
-  {
-    title: t('route.columns.dstMask'),
-    dataIndex: 'dstmask',
-    key: 'dstmask',
-    align: 'center'
+    title: t('route.columns.destination'),
+    key: 'destination',
+    align: 'center',
+    customRender: ({ record }) => formatCidr(record.dstaddr, record.dstmask)
   },
   {
     title: t('route.columns.nextHop'),
@@ -193,11 +216,9 @@ onMounted(() => {
 const routeDialogState = ref({
   routeid: 0,
   netid: 0,
-  devaddr: '',
-  devmask: '',
+  devcidr: '',
   excludes: [],
-  dstaddr: '',
-  dstmask: '',
+  dstcidr: '',
   nexthop: '',
   priority: 0
 })
@@ -220,19 +241,29 @@ const removeExclude = (cidr) => {
 const openRouteDialog = () => {
   routeDialogState.value.routeid = null
   routeDialogState.value.netid = null
-  routeDialogState.value.devaddr = null
-  routeDialogState.value.devmask = null
+  routeDialogState.value.devcidr = null
   routeDialogState.value.excludes = []
   excludeInput.value = ''
-  routeDialogState.value.dstaddr = null
-  routeDialogState.value.dstmask = null
+  routeDialogState.value.dstcidr = null
   routeDialogState.value.nexthop = null
   routeDialogState.value.priority = null
   routeDialogOpen.value = true
 }
 
 const addRoute = async () => {
-  const response = await axios.post('/api/route/insert', routeDialogState.value)
+  const state = routeDialogState.value
+  const device = parseCidr(state.devcidr)
+  const destination = parseCidr(state.dstcidr)
+  const response = await axios.post('/api/route/insert', {
+    netid: state.netid,
+    devaddr: device ? device.addr : '',
+    devmask: device ? device.mask : '',
+    dstaddr: destination ? destination.addr : '',
+    dstmask: destination ? destination.mask : '',
+    nexthop: state.nexthop,
+    priority: state.priority,
+    excludes: state.excludes
+  })
 
   const status = response.data.status
   if (status == 0) {
