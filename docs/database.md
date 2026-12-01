@@ -1,10 +1,18 @@
 # Database operation contract
 
-Cacao keeps the existing SQLite schema. Existing files are inspected at startup;
-there is no schema migration, added column/index/table, migration-version record,
-data rewrite or automatic duplicate cleanup. Empty databases are initialized with
-the original application tables. An incomplete existing schema produces an error
-rather than an automatic alteration.
+Cacao keeps the existing SQLite schema and updates it with GORM's AutoMigrate at
+every startup. Missing tables, columns and indexes are added automatically; existing
+columns, indexes and data are never dropped, altered or rewritten, and duplicates
+are never cleaned up automatically. Empty databases are created with the current
+application tables.
+
+## Schema evolution
+
+New model fields become new columns through AutoMigrate. For example, the
+exclude-CIDR feature adds an optional `routes.excludes` column (a JSON text array of
+excluded CIDRs); an existing `routes` table gains the column on first startup, and
+existing rows read back as an empty exclusion list. AutoMigrate is idempotent and
+additive: it never renames, retypes or removes columns or data.
 
 Storage initialization, schema validation and runtime startup run explicitly in
 that order. Importing a Go package does not open a database or start background jobs.
@@ -101,8 +109,8 @@ competing for writes, commit contention and replay, cancellation, error/panic
 rollback, concurrent registration/name/configuration checks, atomic business
 failure, stale credentials, API responses/cookies, live socket traffic with
 concurrent flush/reconnect, offline retry and GeoDB recovery with real SQLite errors.
-A legacy-schema regression test verifies byte-for-byte that startup validation does
-not modify an existing database, including one containing duplicate records.
+A legacy-schema regression test verifies that startup AutoMigrate adds a missing
+column while leaving existing columns, indexes and duplicate records untouched.
 
 Run `go test -race ./...`, `go vet ./...` and `make all`. Pull requests run the race
 suite before release-target builds. Tests use local servers and synthetic GeoDB

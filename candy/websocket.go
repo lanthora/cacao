@@ -617,6 +617,16 @@ func (ws *candysocket) updateSystemRoute() error {
 		if deviceAddr != deviceMask&ws.dev.ip {
 			continue
 		}
+		excluded := false
+		for _, cidr := range route.Excludes {
+			if cidrContains(ws.dev.ip, cidr) {
+				excluded = true
+				break
+			}
+		}
+		if excluded {
+			continue
+		}
 		header.Size += 1
 		destAddr := strIpToUint32(route.DstAddr)
 		destMask := strIpToUint32(route.DstMask)

@@ -21,18 +21,23 @@ func RouteShow(c *gin.Context) {
 	}
 
 	type routeinfo struct {
-		RouteID  uint   `json:"routeid"`
-		NetID    uint   `json:"netid"`
-		DevAddr  string `json:"devaddr"`
-		DevMask  string `json:"devmask"`
-		DstAddr  string `json:"dstaddr"`
-		DstMask  string `json:"dstmask"`
-		NextHop  string `json:"nexthop"`
-		Priority int    `json:"priority"`
+		RouteID  uint     `json:"routeid"`
+		NetID    uint     `json:"netid"`
+		DevAddr  string   `json:"devaddr"`
+		DevMask  string   `json:"devmask"`
+		DstAddr  string   `json:"dstaddr"`
+		DstMask  string   `json:"dstmask"`
+		NextHop  string   `json:"nexthop"`
+		Priority int      `json:"priority"`
+		Excludes []string `json:"excludes"`
 	}
 
 	response := make([]routeinfo, 0)
 	for _, r := range routes {
+		excludes := r.Excludes
+		if excludes == nil {
+			excludes = []string{}
+		}
 		response = append(response, routeinfo{
 			RouteID:  r.ID,
 			NetID:    r.NetID,
@@ -42,6 +47,7 @@ func RouteShow(c *gin.Context) {
 			DstMask:  r.DstMask,
 			NextHop:  r.NextHop,
 			Priority: r.Priority,
+			Excludes: excludes,
 		})
 	}
 
@@ -54,13 +60,14 @@ func RouteInsert(c *gin.Context) {
 	candy.ConfigMu.Lock()
 	defer candy.ConfigMu.Unlock()
 	var request struct {
-		NetID    uint   `json:"netid"`
-		DevAddr  string `json:"devaddr"`
-		DevMask  string `json:"devmask"`
-		DstAddr  string `json:"dstaddr"`
-		DstMask  string `json:"dstmask"`
-		NextHop  string `json:"nexthop"`
-		Priority int    `json:"priority"`
+		NetID    uint     `json:"netid"`
+		DevAddr  string   `json:"devaddr"`
+		DevMask  string   `json:"devmask"`
+		DstAddr  string   `json:"dstaddr"`
+		DstMask  string   `json:"dstmask"`
+		NextHop  string   `json:"nexthop"`
+		Priority int      `json:"priority"`
+		Excludes []string `json:"excludes"`
 	}
 
 	if err := c.ShouldBindJSON(&request); err != nil {
@@ -83,6 +90,11 @@ func RouteInsert(c *gin.Context) {
 		return
 	}
 
+	if !validateRouteExcludes(request.DevAddr, request.DevMask, request.Excludes) {
+		setErrorCode(c, RouteExcludeOutOfRange)
+		return
+	}
+
 	routeModel := model.Route{
 		NetID:    request.NetID,
 		DevAddr:  request.DevAddr,
@@ -91,6 +103,7 @@ func RouteInsert(c *gin.Context) {
 		DstMask:  request.DstMask,
 		NextHop:  request.NextHop,
 		Priority: request.Priority,
+		Excludes: request.Excludes,
 	}
 	if databaseError(c, routeModel.Create(c.Request.Context()), RouteNotExists) {
 		return
@@ -106,6 +119,7 @@ func RouteInsert(c *gin.Context) {
 		"dstmask":  routeModel.DstMask,
 		"nexthop":  routeModel.NextHop,
 		"priority": routeModel.Priority,
+		"excludes": routeModel.Excludes,
 	})
 }
 

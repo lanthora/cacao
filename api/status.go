@@ -29,6 +29,7 @@ func init() {
 	statusMessage[UserNotExists] = "user not exists"
 	statusMessage[CannotDeleteAdmin] = "cannot delete admin"
 	statusMessage[InvalidIPAddress] = "invalid ip address"
+	statusMessage[RouteExcludeOutOfRange] = "exclude cidr must be inside the device address range"
 	statusMessage[RouteNotExists] = "route not exists"
 	statusMessage[DeviceNotExists] = "device not exists"
 	statusMessage[CannotDeleteOnlineDevice] = "cannot delete online device"
@@ -54,6 +55,7 @@ const (
 	UserNotExists
 	CannotDeleteAdmin
 	InvalidIPAddress
+	RouteExcludeOutOfRange
 	RouteNotExists
 	DeviceNotExists
 	CannotDeleteOnlineDevice
