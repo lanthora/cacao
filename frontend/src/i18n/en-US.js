@@ -101,22 +101,18 @@ export default {
         modalTitle: 'Route',
         columns: {
             network: 'Network',
-            devAddr: 'Device Address',
-            devMask: 'Device Mask',
+            device: 'Device CIDR',
             excludes: 'Excluded CIDRs',
-            dstAddr: 'Destination Address',
-            dstMask: 'Destination Mask',
+            destination: 'Destination CIDR',
             nextHop: 'Next Hop',
             priority: 'Priority',
             action: 'Action'
         },
         placeholder: {
             network: 'Network',
-            devAddr: 'Device Address',
-            devMask: 'Device Mask',
+            device: 'Enter device CIDR, e.g. 192.168.202.0/24',
             excludes: 'Enter an excluded CIDR',
-            dstAddr: 'Destination Address',
-            dstMask: 'Destination Mask',
+            destination: 'Enter destination CIDR, e.g. 10.0.0.0/8',
             nextHop: 'Next Hop',
             priority: 'Priority'
         }
