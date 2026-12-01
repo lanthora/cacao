@@ -46,6 +46,29 @@
               />
             </a-form-item>
             <a-form-item>
+              <div style="display: flex; gap: 8px">
+                <a-input
+                  v-model:value="excludeInput"
+                  :placeholder="$t('route.placeholder.excludes')"
+                  style="flex: 1"
+                  @press-enter="addExclude"
+                />
+                <a-button type="primary" @click="addExclude">{{ $t('route.addExclude') }}</a-button>
+              </div>
+            </a-form-item>
+            <a-form-item v-if="routeDialogState.excludes.length">
+              <a-space wrap>
+                <a-tag
+                  v-for="cidr in routeDialogState.excludes"
+                  :key="cidr"
+                  closable
+                  @close="removeExclude(cidr)"
+                >
+                  {{ cidr }}
+                </a-tag>
+              </a-space>
+            </a-form-item>
+            <a-form-item>
               <a-input 
                 v-model:value="routeDialogState.dstaddr" 
                 :placeholder="$t('route.placeholder.dstAddr')"
@@ -110,6 +133,16 @@ const routeColumns = computed(() => [
     align: 'center'
   },
   {
+    title: t('route.columns.excludes'),
+    dataIndex: 'excludes',
+    key: 'excludes',
+    align: 'center',
+    customRender: (text) => {
+      const list = text.value || []
+      return list.join(', ')
+    }
+  },
+  {
     title: t('route.columns.dstAddr'),
     dataIndex: 'dstaddr',
     key: 'dstaddr',
@@ -162,17 +195,35 @@ const routeDialogState = ref({
   netid: 0,
   devaddr: '',
   devmask: '',
+  excludes: [],
   dstaddr: '',
   dstmask: '',
   nexthop: '',
   priority: 0
 })
 
+const excludeInput = ref('')
+
+const addExclude = () => {
+  const cidr = excludeInput.value.trim()
+  if (!cidr || routeDialogState.value.excludes.includes(cidr)) {
+    return
+  }
+  routeDialogState.value.excludes.push(cidr)
+  excludeInput.value = ''
+}
+
+const removeExclude = (cidr) => {
+  routeDialogState.value.excludes = routeDialogState.value.excludes.filter((item) => item !== cidr)
+}
+
 const openRouteDialog = () => {
   routeDialogState.value.routeid = null
   routeDialogState.value.netid = null
   routeDialogState.value.devaddr = null
   routeDialogState.value.devmask = null
+  routeDialogState.value.excludes = []
+  excludeInput.value = ''
   routeDialogState.value.dstaddr = null
   routeDialogState.value.dstmask = null
   routeDialogState.value.nexthop = null

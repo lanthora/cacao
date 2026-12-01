@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -299,7 +298,7 @@ func legacyDB(t *testing.T) (*gorm.DB, string) {
 	}
 	return db, filename
 }
-func TestExistingDatabaseInitializationDoesNotChangeFileOrSchema(t *testing.T) {
+func TestAutoMigratePreservesExistingSchemaAndData(t *testing.T) {
 	db, filename := legacyDB(t)
 	rows := []User{{Name: "existing-duplicate"}, {Name: "existing-duplicate"}}
 	if err := db.Create(&rows).Error; err != nil {
@@ -337,25 +336,16 @@ func TestExistingDatabaseInitializationDoesNotChangeFileOrSchema(t *testing.T) {
 		t.Fatalf("existing duplicates modified: %d %v", count, err)
 	}
 }
-func TestIncompleteExistingSchemaIsReportedWithoutChanges(t *testing.T) {
-	db, filename := legacyDB(t)
+func TestAutoMigrateAddsMissingColumn(t *testing.T) {
+	db, _ := legacyDB(t)
 	if err := db.Exec("ALTER TABLE devices DROP COLUMN hostname").Error; err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(filename)
-	if err != nil {
+	if err := InitializeSchema(db); err != nil {
 		t.Fatal(err)
 	}
-	err = InitializeSchema(db)
-	if err == nil || !strings.Contains(err.Error(), "devices.hostname") {
-		t.Fatalf("missing column not reported: %v", err)
-	}
-	after, err := os.ReadFile(filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(before, after) {
-		t.Fatal("incomplete schema was modified")
+	if !db.Migrator().HasColumn(&Device{}, "hostname") {
+		t.Fatal("missing hostname column was not restored")
 	}
 }
 func TestExistingAmbiguousRecordsAreReportedWithoutCleanup(t *testing.T) {

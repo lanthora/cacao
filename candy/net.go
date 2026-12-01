@@ -279,3 +279,15 @@ func strIpToUint32(ip string) uint32 {
 	rv := uint32(s[0]<<24 | s[1]<<16 | s[2]<<8 | s[3])
 	return rv
 }
+
+// cidrContains reports whether ip lies within the IPv4 CIDR. Malformed or
+// non-IPv4 CIDRs match nothing.
+func cidrContains(ip uint32, cidr string) bool {
+	_, ipNet, err := net.ParseCIDR(cidr)
+	if err != nil || ipNet.IP.To4() == nil || len(ipNet.Mask) != net.IPv4len {
+		return false
+	}
+	addr := binary.BigEndian.Uint32(ipNet.IP.To4())
+	mask := binary.BigEndian.Uint32(ipNet.Mask)
+	return addr == mask&ip
+}

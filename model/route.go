@@ -15,6 +15,9 @@ type Route struct {
 	DstMask  string
 	NextHop  string
 	Priority int
+	// Excludes lists CIDRs inside the DevAddr/DevMask range whose devices must
+	// not receive this route. Stored as a JSON array in a single text column.
+	Excludes []string `gorm:"type:text;serializer:json"`
 }
 
 func (r *Route) Create(contexts ...context.Context) error {
