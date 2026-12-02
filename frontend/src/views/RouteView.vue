@@ -293,7 +293,15 @@ const submitRoute = async () => {
   const device = parseCidr(state.devcidr)
   const destination = parseCidr(state.dstcidr)
 
-  if (device && state.excludes.some((cidr) => !subnetOf(state.devcidr, cidr))) {
+  if (!device) {
+    message.error(t('route.invalidDeviceCidr'))
+    return
+  }
+  if (!destination) {
+    message.error(t('route.invalidDestinationCidr'))
+    return
+  }
+  if (state.excludes.some((cidr) => !subnetOf(state.devcidr, cidr))) {
     message.error(t('route.excludeOutOfRange'))
     return
   }
