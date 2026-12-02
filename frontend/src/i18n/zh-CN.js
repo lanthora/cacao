@@ -97,8 +97,10 @@ export default {
         subtitle: '多局域网络互联',
         add: '添加',
         delete: '删除',
+        edit: '编辑',
         addExclude: '添加',
         modalTitle: '路由配置',
+        editModalTitle: '编辑路由',
         columns: {
             network: '网络',
             device: '设备 CIDR',

@@ -14,6 +14,9 @@
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
                 <a-space wrap>
+                  <a-button type="primary" size="small" @click="editRoute(record)">
+                    {{ $t('route.edit') }}
+                  </a-button>
                   <a-button danger type="primary" size="small" @click="deleteRoute(record)">
                     {{ $t('route.delete') }}
                   </a-button>
@@ -22,7 +25,7 @@
             </template>
           </a-table>
         </div>
-        <a-modal v-model:open="routeDialogOpen" :title="$t('route.modalTitle')" @ok="addRoute">
+        <a-modal v-model:open="routeDialogOpen" :title="routeDialogTitle" @ok="submitRoute">
           <a-form :model="routeDialogState" :style="{ margin: '24px 0 0' }">
             <a-form-item>
               <a-select
@@ -223,6 +226,10 @@ const routeDialogState = ref({
   priority: 0
 })
 
+const routeDialogTitle = computed(() =>
+  routeDialogState.value.routeid != null ? t('route.editModalTitle') : t('route.modalTitle')
+)
+
 const excludeInput = ref('')
 
 const addExclude = () => {
@@ -250,8 +257,30 @@ const openRouteDialog = () => {
   routeDialogOpen.value = true
 }
 
-const addRoute = async () => {
+const editRoute = (record) => {
+  routeDialogState.value.routeid = record.routeid
+  routeDialogState.value.netid = record.netid
+  routeDialogState.value.devcidr = formatCidr(record.devaddr, record.devmask)
+  routeDialogState.value.excludes = [...(record.excludes || [])]
+  excludeInput.value = ''
+  routeDialogState.value.dstcidr = formatCidr(record.dstaddr, record.dstmask)
+  routeDialogState.value.nexthop = record.nexthop
+  routeDialogState.value.priority = record.priority
+  routeDialogOpen.value = true
+}
+
+const submitRoute = async () => {
   const state = routeDialogState.value
+
+  if (state.routeid != null) {
+    const delResponse = await axios.post('/api/route/delete', {
+      routeid: state.routeid
+    })
+    if (delResponse.data.status != 0) {
+      return
+    }
+  }
+
   const device = parseCidr(state.devcidr)
   const destination = parseCidr(state.dstcidr)
   const response = await axios.post('/api/route/insert', {
