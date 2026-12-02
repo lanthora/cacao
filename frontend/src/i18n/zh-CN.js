@@ -102,6 +102,7 @@ export default {
         excludeOutOfRange: '排除的 CIDR 必须在设备 CIDR 范围内',
         invalidDeviceCidr: '请输入有效的设备 CIDR，如 192.168.202.0/24',
         invalidDestinationCidr: '请输入有效的目标 CIDR，如 10.0.0.0/8',
+        invalidNextHop: '请输入有效的下一跳 IPv4 地址',
         modalTitle: '路由配置',
         editModalTitle: '编辑路由',
         columns: {

@@ -102,6 +102,7 @@ export default {
         excludeOutOfRange: 'Excluded CIDR must be inside the device CIDR range',
         invalidDeviceCidr: 'Enter a valid device CIDR, e.g. 192.168.202.0/24',
         invalidDestinationCidr: 'Enter a valid destination CIDR, e.g. 10.0.0.0/8',
+        invalidNextHop: 'Enter a valid next hop IPv4 address',
         modalTitle: 'Route',
         editModalTitle: 'Edit Route',
         columns: {
