@@ -99,6 +99,7 @@ export default {
         delete: 'Delete',
         edit: 'Edit',
         addExclude: 'Add',
+        excludeOutOfRange: 'Excluded CIDR must be inside the device CIDR range',
         modalTitle: 'Route',
         editModalTitle: 'Edit Route',
         columns: {
