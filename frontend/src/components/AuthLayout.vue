@@ -4,7 +4,10 @@
     <div class="auth-content">
       <div class="auth-panel">
         <section class="auth-card" aria-labelledby="auth-title">
-          <h1 id="auth-title" class="sr-only">{{ title }}</h1>
+          <header class="auth-heading">
+            <h1 id="auth-title">{{ title }}</h1>
+            <p v-if="subtitle" class="auth-subtitle">{{ subtitle }}</p>
+          </header>
           <a-alert
             v-if="error"
             class="auth-error"
@@ -29,6 +32,7 @@ import PageHeader from './PageHeader.vue'
 
 defineProps({
   title: { type: String, required: true },
+  subtitle: { type: String, default: '' },
   error: { type: String, default: '' }
 })
 </script>
@@ -70,16 +74,21 @@ defineProps({
     0 12px 40px rgb(31 68 48 / 5%),
     0 2px 5px rgb(31 68 48 / 2%);
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
+.auth-heading {
+  margin-bottom: 24px;
+}
+.auth-heading h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.4;
+  color: #23343c;
+}
+.auth-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #78858d;
 }
 .auth-error {
   margin-bottom: 24px;

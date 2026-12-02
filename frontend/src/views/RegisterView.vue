@@ -1,5 +1,9 @@
 <template>
-  <auth-layout :title="$t('register.register')" :error="error">
+  <auth-layout
+    :title="$t('register.register')"
+    :subtitle="$t('auth.registerSubtitle')"
+    :error="error"
+  >
     <a-form
       ref="formRef"
       :model="formState"
@@ -13,6 +17,7 @@
       <a-form-item
         name="username"
         :rules="[{ required: true, message: $t('register.inputUsername') }]"
+        :extra="$t('register.usernameHelp')"
       >
         <a-input
           v-model:value="formState.username"
@@ -70,6 +75,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import axios from 'axios'
 import AuthLayout from '../components/AuthLayout.vue'
+import { describeStatus } from '../i18n/status'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -105,7 +111,7 @@ const onFinish = async (values) => {
     if (data.status === 0) {
       await router.push('/')
     } else {
-      error.value = data.msg || t('auth.requestFailed')
+      error.value = describeStatus(t, data.status)
     }
   } catch {
     error.value = t('auth.requestFailed')

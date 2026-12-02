@@ -5,24 +5,23 @@
       <page-header :title="$t('adminUser.title')" :subtitle="$t('adminUser.subtitle')" />
       <a-layout-content :style="{ margin: '24px 16px 0' }">
         <div :style="{ padding: '24px', background: '#fff' }">
-          <a-form :model="userState">
-            <a-form-item>
-              <a-input 
-                v-model:value="userState.username" 
-                :placeholder="$t('adminUser.placeholder.username')"
+          <a-form :model="userState" layout="vertical">
+            <a-form-item :label="$t('adminUser.username')">
+              <a-input
+                v-model:value="userState.username"
+                :placeholder="$t('adminUser.usernamePlaceholder')"
               >
-                <template #prefix><UserOutlined style="color: rgba(0, 0, 0, 0.25)" /></template>
+                <template #prefix><user-outlined class="input-icon" /></template>
               </a-input>
             </a-form-item>
-            <a-form-item>
-              <a-input
+            <a-form-item :label="$t('adminUser.password')" :extra="$t('adminUser.passwordHelp')">
+              <a-input-password
                 v-model:value="userState.password"
-                type="password"
                 autocomplete="new-password"
-                :placeholder="$t('adminUser.placeholder.password')"
+                :placeholder="$t('adminUser.passwordPlaceholder')"
               >
-                <template #prefix><LockOutlined style="color: rgba(0, 0, 0, 0.25)" /></template>
-              </a-input>
+                <template #prefix><lock-outlined class="input-icon" /></template>
+              </a-input-password>
             </a-form-item>
             <a-form-item>
               <a-space>
@@ -34,7 +33,6 @@
                   {{ $t('adminUser.create') }}
                 </a-button>
                 <a-button
-                  type="primary"
                   @click="adminUpdateUserPassword"
                   :disabled="userState.username === '' || userState.password === ''"
                 >
@@ -45,21 +43,46 @@
           </a-form>
         </div>
         <div :style="{ padding: '24px', margin: '24px 0px 0px', background: '#fff' }">
-          <a-table :columns="userColumns" :dataSource="userSource" :scroll="{ x: 'max-content' }">
+          <a-alert
+            v-if="loadError"
+            type="error"
+            show-icon
+            :message="$t('adminUser.loadFailed')"
+            :style="{ marginBottom: '16px' }"
+          >
+            <template #action>
+              <a-button size="small" @click="updateUserSource">{{ $t('common.retry') }}</a-button>
+            </template>
+          </a-alert>
+          <a-table
+            :columns="userColumns"
+            :dataSource="userSource"
+            :scroll="{ x: 'max-content' }"
+            row-key="userid"
+          >
+            <template #emptyText>
+              <a-empty :description="$t('adminUser.empty')" />
+            </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
-                <a-space wrap>
-                  <a-popconfirm
-                    :title="$t('adminUser.confirmDelete')"
-                    :ok-text="$t('adminUser.yes')"
-                    :cancel-text="$t('adminUser.no')"
-                    @confirm="deleteUser(record.userid)"
-                  >
-                    <a-button danger type="primary" size="small">
+                <a-popconfirm
+                  v-if="record.role !== 'admin'"
+                  :title="$t('adminUser.confirmDelete', { name: record.username })"
+                  :ok-text="$t('common.delete')"
+                  :cancel-text="$t('common.cancel')"
+                  @confirm="deleteUser(record.userid)"
+                >
+                  <a-button danger type="primary" size="small">
+                    {{ $t('adminUser.delete') }}
+                  </a-button>
+                </a-popconfirm>
+                <a-tooltip v-else :title="$t('adminUser.cannotDeleteAdmin')">
+                  <span>
+                    <a-button danger type="primary" size="small" disabled>
                       {{ $t('adminUser.delete') }}
                     </a-button>
-                  </a-popconfirm>
-                </a-space>
+                  </span>
+                </a-tooltip>
               </template>
             </template>
           </a-table>
@@ -75,51 +98,53 @@ import { message } from 'ant-design-vue'
 import axios from 'axios'
 import { onMounted, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { describeStatus } from '../i18n/status'
+import { formatBytes } from '../utils/format'
 
 const { t } = useI18n()
-
-const formatRxTx = (value) => {
-  var cnt = 0
-  var unit = ['B', 'KB', 'MB', 'GB', 'TB', 'EB']
-  while (value > 1024) {
-    cnt += 1
-    value /= 1024
-  }
-  return value.toFixed(3) + ' ' + unit[cnt]
-}
 
 const userState = ref({
   username: '',
   password: ''
 })
 
-const adminAddUser = async () => {
-  const response = await axios.post('/api/admin/addUser', {
-    username: userState.value.username,
-    password: userState.value.password
-  })
+const loadError = ref(false)
 
-  const status = response.data.status
-  if (status == 0) {
-    message.success(response.data.msg)
+const adminAddUser = async () => {
+  try {
+    const response = await axios.post('/api/admin/addUser', {
+      username: userState.value.username.trim(),
+      password: userState.value.password
+    })
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
+      return
+    }
+    message.success(t('adminUser.created'))
     userState.value.username = ''
     userState.value.password = ''
-    updateUserSource()
+    await updateUserSource()
+  } catch {
+    message.error(t('auth.requestFailed'))
   }
 }
 
 const adminUpdateUserPassword = async () => {
-  const response = await axios.post('/api/admin/updateUserPassword', {
-    username: userState.value.username,
-    password: userState.value.password
-  })
-
-  const status = response.data.status
-  if (status == 0) {
-    message.success(response.data.msg)
+  try {
+    const response = await axios.post('/api/admin/updateUserPassword', {
+      username: userState.value.username.trim(),
+      password: userState.value.password
+    })
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
+      return
+    }
+    message.success(t('adminUser.passwordUpdated'))
     userState.value.username = ''
     userState.value.password = ''
-    updateUserSource()
+    await updateUserSource()
+  } catch {
+    message.error(t('auth.requestFailed'))
   }
 }
 
@@ -134,7 +159,8 @@ const userColumns = computed(() => [
     title: t('adminUser.columns.role'),
     dataIndex: 'role',
     key: 'role',
-    align: 'center'
+    align: 'center',
+    customRender: (text) => t(`adminUser.role.${text.value}`)
   },
   {
     title: t('adminUser.columns.network'),
@@ -152,14 +178,14 @@ const userColumns = computed(() => [
     title: t('adminUser.columns.rx'),
     dataIndex: 'rxsum',
     key: 'rxsum',
-    customRender: (text) => formatRxTx(text.value),
+    customRender: (text) => formatBytes(text.value),
     align: 'center'
   },
   {
     title: t('adminUser.columns.tx'),
     dataIndex: 'txsum',
     key: 'txsum',
-    customRender: (text) => formatRxTx(text.value),
+    customRender: (text) => formatBytes(text.value),
     align: 'center'
   },
   {
@@ -178,11 +204,16 @@ const userColumns = computed(() => [
 const userSource = ref([])
 
 const updateUserSource = async () => {
-  const response = await axios.post('/api/admin/showUsers')
-
-  const status = response.data.status
-  if (status == 0) {
+  loadError.value = false
+  try {
+    const response = await axios.post('/api/admin/showUsers')
+    if (response.data.status !== 0) {
+      loadError.value = true
+      return
+    }
     userSource.value = response.data.data.users
+  } catch {
+    loadError.value = true
   }
 }
 
@@ -191,13 +222,24 @@ onMounted(() => {
 })
 
 const deleteUser = async (e) => {
-  const response = await axios.post('/api/admin/deleteUser', {
-    userid: e
-  })
-
-  const status = response.data.status
-  if (status == 0) {
-    updateUserSource()
+  try {
+    const response = await axios.post('/api/admin/deleteUser', {
+      userid: e
+    })
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
+      return
+    }
+    message.success(t('adminUser.deleted'))
+    await updateUserSource()
+  } catch {
+    message.error(t('auth.requestFailed'))
   }
 }
 </script>
+
+<style scoped>
+.input-icon {
+  color: rgba(0, 0, 0, 0.25);
+}
+</style>

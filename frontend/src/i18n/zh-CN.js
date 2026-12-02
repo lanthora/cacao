@@ -1,238 +1,325 @@
 export default {
-    auth: {
-        requestFailed: "请求失败，请检查网络后重试。"
+  common: {
+    cancel: '取消',
+    save: '保存',
+    delete: '删除',
+    retry: '重试',
+    emptyValue: '—'
+  },
+  auth: {
+    requestFailed: '网络请求失败，请检查网络连接后重试。',
+    loginSubtitle: '登录以管理你的私有网络',
+    registerSubtitle: '创建账号，开始组建私有网络'
+  },
+  errors: {
+    unexpected: '操作失败，请稍后重试。',
+    notLoggedIn: '登录状态已失效，请重新登录。',
+    invalidRequest: '请求参数有误，请检查后重试。',
+    invalidUsername: '用户名需为 3–32 位字母或数字。',
+    invalidPassword: '密码不能为空。',
+    registerTooOften: '该 IP 注册过于频繁，请稍后再试。',
+    usernameTaken: '该用户名已被占用，请换一个。',
+    incorrectCredentials: '用户名或密码错误，请重新输入。',
+    networkExists: '同名网络已存在，请换一个名称。',
+    networkNotExists: '网络不存在或无权访问，请刷新后重试。',
+    permissionDenied: '没有权限执行该操作。',
+    registrationDisabled: '当前未开放注册，请联系管理员。',
+    invalidNetworkName: '网络名称需为 3–32 位字母或数字。',
+    invalidDhcp: '地址范围格式有误，请填写 IPv4 CIDR，如 192.168.202.0/24。',
+    userNotExists: '用户不存在，请刷新后重试。',
+    cannotDeleteAdmin: '管理员账号不可删除。',
+    invalidIp: 'IP 地址格式有误，请检查后重试。',
+    routeExcludeOutOfRange: '排除地址必须是设备地址段内的子网。',
+    routeNotExists: '路由不存在，请刷新后重试。',
+    deviceNotExists: '设备不存在或无权修改，请刷新设备列表。',
+    cannotDeleteOnlineDevice: '设备在线，请断开连接后再删除。',
+    invalidThreshold: '不活跃天数阈值必须大于 0。',
+    geoDBBusy: '数据库正在更新，请稍后再试。',
+    geoDBFailed: '数据库操作失败，请稍后重试。',
+    deviceIpConflict: '该 IP 已被同一网络中的其他设备占用（包括离线设备）。',
+    unknown: '操作失败，请稍后重试（错误码 {code}）。'
+  },
+  login: {
+    username: '用户名',
+    password: '密码',
+    login: '登录',
+    inputUsername: '请输入用户名',
+    inputPassword: '请输入密码',
+    noAccount: '还没有账号？'
+  },
+  register: {
+    username: '用户名',
+    password: '密码',
+    confirmPassword: '确认密码',
+    register: '注册',
+    inputUsername: '请输入 3–32 位字母或数字',
+    inputPassword: '请输入密码',
+    inputConfirmPassword: '请再次输入密码',
+    passwordMismatch: '两次输入的密码不一致',
+    usernameHelp: '3–32 位字母或数字',
+    haveAccount: '已有账号？'
+  },
+  loading: {
+    title: '加载中',
+    failed: '无法加载账号信息，请重试。'
+  },
+  user: {
+    title: '用户',
+    subtitle: '账号信息',
+    username: '用户名',
+    changePassword: '修改密码',
+    oldPassword: '当前密码',
+    newPassword: '新密码',
+    update: '保存新密码',
+    inputOldPassword: '请输入当前密码',
+    inputNewPassword: '请输入新密码',
+    passwordHint: '密码无格式限制，建议至少 12 位。',
+    changed: '密码已更新，下次登录请使用新密码。',
+    oldPasswordWrong: '当前密码不正确，请重新输入。',
+    loadFailed: '账号信息加载失败，请刷新页面后重试。'
+  },
+  network: {
+    title: '网络',
+    subtitle: '创建和管理私有网络',
+    add: '新建网络',
+    edit: '编辑',
+    delete: '删除',
+    newTitle: '新建网络',
+    editTitle: '编辑网络',
+    netName: '网络名称',
+    netNameHelp: '3–32 位字母或数字，客户端通过该名称加入网络。',
+    netNamePlaceholder: '例如 home-lab',
+    password: '网络密码',
+    passwordHelp: '客户端加入网络时使用；修改后，已连接的客户端需要重新输入。',
+    passwordPlaceholder: '请输入网络密码',
+    dhcp: '地址范围',
+    dhcpHelp: '分配给该网络内设备的 IPv4 地址段，至少包含 2 个可用地址。',
+    dhcpPlaceholder: '例如 192.168.202.0/24',
+    broadcast: '广播',
+    broadcastPlaceholder: '请选择开启或关闭',
+    broadcastHelp: '开启后，广播包会转发给网络内的其他设备；一般保持开启。',
+    lease: '保留天数',
+    leaseHelp: '离线超过该天数的设备会被自动删除；0 表示永久保留。',
+    leasePlaceholder: '例如 30，0 表示永久保留',
+    action: '操作',
+    enable: '开启',
+    disable: '关闭',
+    confirmDelete: '删除网络“{name}”？网络内的设备将一并移除，且无法恢复。',
+    created: '网络已创建。',
+    updated: '网络已更新。',
+    deleted: '网络已删除。',
+    loadFailed: '网络列表加载失败，请重试。',
+    empty: '还没有网络。新建网络后，客户端即可加入。'
+  },
+  device: {
+    title: '设备',
+    subtitle: '查看和管理设备',
+    edit: '修改 IP',
+    editTitle: '修改虚拟 IP 地址',
+    save: '保存',
+    cancel: '取消',
+    addressRange: '可用地址范围（CIDR）',
+    editHint:
+      '仅对动态获取 IP 的客户端生效，固定 IP 客户端仍使用自身配置。在线设备保存后会断线重连，离线设备下次连接时生效。',
+    invalidIP: '请输入所属网络内有效的 IPv4 主机地址，不能使用网络地址或广播地址。',
+    updateSuccess: 'IP 地址已更新。',
+    delete: '删除',
+    confirmDelete: '删除设备“{hostname}”？该设备将失去分配到的 IP，需要重新加入网络，且无法恢复。',
+    deleted: '设备已删除。',
+    loadFailed: '设备列表加载失败，请重试。',
+    empty: '还没有设备。客户端首次连接后会出现在这里。',
+    note: '流量为累计值，自动换算单位；时间为服务器本地时间。',
+    columns: {
+      hostname: '主机名',
+      network: '网络',
+      ip: 'IP 地址',
+      country: '国家',
+      region: '地区',
+      rx: '累计接收',
+      tx: '累计发送',
+      online: '状态',
+      os: '操作系统',
+      version: '版本',
+      lastActiveTime: '最后活跃时间',
+      action: '操作'
     },
-    login: {
-        noAccount: "还没有账号？",
-        username: '用户名',
-        password: '密码',
-        login: '登录',
-        inputUsername: '请输入用户名',
-        inputPassword: '请输入密码',
-        or: '或者'
+    status: {
+      online: '在线',
+      offline: '离线'
+    }
+  },
+  route: {
+    title: '路由',
+    subtitle: '配置跨网络的路由转发',
+    add: '添加路由',
+    delete: '删除',
+    edit: '编辑',
+    addExclude: '添加排除地址',
+    excludeOutOfRange: '排除地址必须是设备地址段内的子网，例如 192.168.202.128/25。',
+    invalidDeviceCidr: '请输入有效的设备地址段，如 192.168.202.0/24。',
+    invalidDestinationCidr: '请输入有效的目标地址段，如 10.0.0.0/8。',
+    invalidNextHop: '请输入有效的下一跳 IPv4 地址。',
+    modalTitle: '新建路由',
+    editModalTitle: '编辑路由',
+    deviceHelp: '负责转发的设备所在地址段。',
+    excludesHelp: '这些地址段中的设备会忽略这条路由；必须是设备地址段内的子网。',
+    destinationHelp: '需要通过下一跳访问的远端网段。',
+    nextHopHelp: '承接转发的对端设备虚拟 IP。',
+    priorityHelp: '数值越小，下发给客户端的顺序越靠前。',
+    confirmDelete: '删除这条路由？发往目标地址段的流量将不再经由此设备转发。',
+    created: '路由已添加。',
+    updated: '路由已更新。',
+    deleted: '路由已删除。',
+    loadFailed: '路由列表加载失败，请重试。',
+    empty: '还没有路由。添加后，不同网络之间即可互相访问。',
+    columns: {
+      network: '网络',
+      device: '设备地址段',
+      excludes: '排除地址',
+      destination: '目标地址段',
+      nextHop: '下一跳',
+      priority: '优先级',
+      action: '操作'
+    },
+    placeholder: {
+      network: '选择网络',
+      device: '例如 192.168.202.0/24',
+      excludes: '例如 192.168.202.128/25',
+      destination: '例如 10.0.0.0/8',
+      nextHop: '例如 192.168.202.2',
+      priority: '例如 10'
+    }
+  },
+  statistics: {
+    title: '统计',
+    subtitle: '我的用量',
+    note: '流量为账号累计值，自动换算单位。',
+    loadFailed: '统计信息加载失败，请重试。',
+    columns: {
+      net: '网络数',
+      device: '设备数',
+      rx: '累计接收',
+      tx: '累计发送'
+    }
+  },
+  adminUser: {
+    title: '用户',
+    subtitle: '用户管理',
+    username: '用户名',
+    password: '密码',
+    create: '创建用户',
+    update: '重置密码',
+    delete: '删除',
+    confirmDelete: '删除用户“{name}”？其网络与设备将一并删除，且无法恢复。',
+    passwordHelp: '重置密码会让该用户在所有设备上退出登录。',
+    usernamePlaceholder: '例如 alice',
+    passwordPlaceholder: '请输入密码',
+    created: '用户已创建。',
+    passwordUpdated: '密码已重置。',
+    deleted: '用户已删除。',
+    cannotDeleteAdmin: '管理员账号不可删除',
+    loadFailed: '用户列表加载失败，请重试。',
+    empty: '还没有普通用户。',
+    columns: {
+      username: '用户名',
+      role: '角色',
+      network: '网络数',
+      device: '设备数',
+      rx: '累计接收',
+      tx: '累计发送',
+      lastActiveTime: '最后活跃时间',
+      action: '操作'
+    },
+    role: {
+      admin: '管理员',
+      normal: '普通用户'
+    }
+  },
+  adminSetting: {
+    title: '设置',
+    subtitle: '管理注册、用户清理与地理数据库',
+    design: {
+      workspace: 'CACAO / 管理控制台',
+      heading: '系统设置',
+      description: '集中管理注册权限、用户清理与地理数据库更新。',
+      preferences: '基础设置',
+      registerDescription: '控制新用户能否注册，以及同一 IP 的注册频率',
+      cleanDescription: '按不活跃天数自动清理普通用户',
+      autoSaved: '更改后自动保存',
+      cleanConfirm: '立即清理不活跃超过 {days} 天的普通用户？其网络与设备会一并删除，且无法恢复。',
+      cancel: '取消',
+      databaseHeading: '地理数据库',
+      databaseDescription:
+        '每小时检查一次，距上次成功更新超过设定周期后自动下载。修改后需点击“保存配置”生效。',
+      hourly: '每小时检查一次',
+      ipdbDescription: 'IPIP 地理位置数据库',
+      mmdbDescription: 'MaxMind 地理位置数据库',
+      enabled: '自动更新已开启',
+      disabled: '自动更新已关闭',
+      updating: '正在更新',
+      updateError: '操作失败',
+      rawFile:
+        '仅支持 HTTP(S) 直链，需返回原始 .ipdb / .mmdb 文件，不支持压缩包；单个文件最大 256 MiB。',
+      unsaved: '有未保存的更改',
+      savedState: '配置已保存',
+      lookupOrder: '定位查询顺序',
+      lookupHelp: '新版本用于后续定位查询，已有设备的位置会随设备活动刷新。',
+      loadFailed: '暂时无法加载数据库配置',
+      basicLoadFailed: '暂时无法加载基础配置',
+      saveFailed: '保存失败，已恢复原设置。',
+      retry: '重新加载'
+    },
+    geoDB: {
+      url: '数据库下载地址',
+      interval: '自动更新周期',
+      hours: '小时',
+      intervalHelp:
+        '距上次成功更新超过该小时数后，系统会在每小时检查时自动下载；设为 0 或清空地址可关闭。',
+      invalidConfig: '配置无效：请填写 HTTP(S) 直链，更新周期为不小于 0 的整数小时。',
+      lastSuccess: '上次成功更新时间（本地时间）',
+      never: '尚未更新',
+      save: '保存配置',
+      update: '立即更新',
+      savedHelp: '立即更新使用已保存的配置，请先保存修改。',
+      invalidInterval: '请输入整数小时数',
+      saved: '配置已保存',
+      updated: '数据库更新成功'
     },
     register: {
-        confirmPassword: "确认密码",
-        inputConfirmPassword: "请再次输入密码",
-        passwordMismatch: "两次输入的密码不一致",
-        haveAccount: "已有账号？",
-        username: '用户名',
-        password: '密码',
-        register: '注册',
-        inputUsername: '请输入用户名',
-        inputPassword: '请输入密码'
+      title: '注册设置',
+      allowed: '允许注册',
+      allowedHelp: '关闭后，新用户无法注册，已有账号不受影响。',
+      interval: '注册间隔',
+      intervalHelp: '同一 IP 在 N 分钟内只能注册一次；0 表示不限制。',
+      intervalUnit: '分钟'
     },
-    loading: {
-        title: '加载中'
-    },
-    user: {
-        title: '用户',
-        subtitle: '用户信息',
-        username: '用户名',
-        changePassword: '修改密码',
-        oldPassword: '旧密码',
-        newPassword: '新密码',
-        update: '更新',
-        inputOldPassword: '请输入旧密码',
-        inputNewPassword: '请输入新密码'
-    },
-    network: {
-        title: '网络',
-        subtitle: '创建和管理私有网络',
-        add: '添加',
-        edit: '编辑',
-        delete: '删除',
-        netName: '网络名称',
-        password: '密码',
-        dhcp: 'DHCP',
-        broadcast: '广播',
-        lease: '租期',
-        action: '操作',
-        enable: '启用',
-        disable: '禁用',
-        modalTitle: '网络配置',
-        inputNetname: '请输入网络名称',
-        inputPassword: '请输入密码',
-        inputDhcp: '请输入DHCP配置',
-        inputLease: '请输入租期'
-    },
-    device: {
-        edit: '编辑',
-        editTitle: '修改虚拟 IP',
-        save: '保存',
-        cancel: '取消',
-        addressRange: '网络地址范围（CIDR）',
-        editHint: '仅对动态获取 IP 的客户端生效，固定 IP 客户端仍使用自身配置。在线设备保存后会断线重连，离线设备下次连接时生效。',
-        invalidIP: '请输入所属网络内有效的 IPv4 主机地址，不能使用网络地址或广播地址。',
-        ipConflict: '该 IP 已被同一网络中的其他设备占用（包括离线设备）。',
-        notExists: '设备不存在或无权修改，请刷新设备列表。',
-        updateFailed: '修改失败，请稍后重试。',
-        title: '设备',
-        subtitle: '查看和管理设备',
-        delete: '删除',
-        confirmDelete: '确定要删除这个设备吗？',
-        yes: '是',
-        no: '否',
-        columns: {
-            hostname: '主机名',
-            network: '网络',
-            ip: 'IP地址',
-            country: '国家',
-            region: '地区',
-            rx: '接收',
-            tx: '发送',
-            online: '在线',
-            os: '操作系统',
-            version: '版本',
-            lastActiveTime: '最后活跃时间',
-            action: '操作'
-        },
-        status: {
-            online: '在线',
-            offline: '离线'
-        }
-    },
-    route: {
-        title: '路由',
-        subtitle: '多局域网络互联',
-        add: '添加',
-        delete: '删除',
-        edit: '编辑',
-        addExclude: '添加',
-        excludeOutOfRange: '排除的 CIDR 必须在设备 CIDR 范围内',
-        invalidDeviceCidr: '请输入有效的设备 CIDR，如 192.168.202.0/24',
-        invalidDestinationCidr: '请输入有效的目标 CIDR，如 10.0.0.0/8',
-        invalidNextHop: '请输入有效的下一跳 IPv4 地址',
-        modalTitle: '路由配置',
-        editModalTitle: '编辑路由',
-        columns: {
-            network: '网络',
-            device: '设备 CIDR',
-            excludes: '排除地址',
-            destination: '目标 CIDR',
-            nextHop: '下一跳',
-            priority: '优先级',
-            action: '操作'
-        },
-        placeholder: {
-            network: '选择网络',
-            device: '请输入设备 CIDR，如 192.168.202.0/24',
-            excludes: '请输入要排除的 CIDR',
-            destination: '请输入目标 CIDR，如 10.0.0.0/8',
-            nextHop: '请输入下一跳',
-            priority: '请输入优先级'
-        }
-    },
-    statistics: {
-        title: '统计',
-        subtitle: '用户统计',
-        columns: {
-            net: '网络数',
-            device: '设备数',
-            rx: '接收流量',
-            tx: '发送流量'
-        }
-    },
-    adminUser: {
-        title: '用户',
-        subtitle: '用户管理',
-        create: '创建',
-        update: '更新',
-        delete: '删除',
-        confirmDelete: '确定要删除这个用户吗？',
-        yes: '是',
-        no: '否',
-        columns: {
-            username: '用户名',
-            role: '角色',
-            network: '网络数',
-            device: '设备数',
-            rx: '接收流量',
-            tx: '发送流量',
-            lastActiveTime: '最后活跃时间',
-            action: '操作'
-        },
-        placeholder: {
-            username: '用户名',
-            password: '密码'
-        }
-    },
-    adminSetting: {
-        title: '设置',
-        subtitle: '系统配置',
-        design: {
-            workspace: "CACAO / 管理控制台",
-            heading: "系统偏好设置",
-            description: "管理访问规则、清理策略与地理数据库，让日常维护更轻松。",
-            preferences: "基础设置",
-            registerDescription: "控制新用户的注册权限与频率",
-            cleanDescription: "按不活跃时间维护用户列表",
-            autoSaved: "更改后自动保存",
-            cleanConfirm: "确认清理达到不活跃阈值的普通用户？",
-            cancel: "取消",
-            databaseHeading: "地理数据库",
-            databaseDescription: "保持定位数据新鲜，为两种数据库独立设置更新策略。",
-            hourly: "每小时检查更新",
-            ipdbDescription: "IPIP 地理位置数据库",
-            mmdbDescription: "MaxMind 地理位置数据库",
-            enabled: "自动更新已开启",
-            disabled: "自动更新已关闭",
-            updating: "正在更新",
-            updateError: "操作失败",
-            rawFile: "支持 HTTP(S) 原始数据库文件，不支持压缩包。",
-            disableHelp: "设为 0 或清空地址可关闭自动更新",
-            unsaved: "有未保存的更改",
-            savedState: "配置已保存",
-            lookupOrder: "定位查询顺序",
-            lookupHelp: "新版本用于后续定位查询。已有设备的位置将在正常活动时刷新。",
-            loadFailed: "暂时无法加载数据库配置",
-            retry: "重新加载"
-        },
-        geoDB: {
-            url: "数据库下载地址",
-            interval: "自动更新周期",
-            hours: "小时",
-            help: "0 或空地址表示关闭自动更新；下载内容须为原始 IPDB / MMDB 文件。",
-            lastSuccess: "上次成功更新时间",
-            never: "尚未更新",
-            actions: "数据库更新",
-            save: "保存配置",
-            update: "立即更新",
-            savedHelp: "立即更新使用已保存的配置；修改后请先保存。",
-            priority: "定位优先级：IPDB → MMDB → ipinfo。更新后用于后续定位查询，已有设备记录不会立即刷新。",
-            failed: "数据库操作失败",
-            invalidInterval: "请输入整数小时数",
-            saved: "配置已保存",
-            updated: "数据库更新成功"
-        },
-        register: {
-            title: '注册设置',
-            allowed: '允许注册',
-            interval: '注册间隔',
-            intervalUnit: '分钟'
-        },
-        userClean: {
-            title: '用户清理',
-            auto: '自动清理用户',
-            threshold: '不活跃用户阈值',
-            thresholdUnit: '天',
-            manual: '手动清理',
-            clean: '清理',
-            success: '清理成功'
-        }
-    },
-    components: {
-        sider: {
-            statistics: '统计',
-            network: '网络',
-            device: '设备',
-            route: '路由',
-            user: '用户',
-            setting: '设置',
-            logout: '退出'
-        },
-        footer: {
-            copyright: 'Cacao © {year}'
-        }
+    userClean: {
+      title: '用户清理',
+      auto: '自动清理用户',
+      autoHelp: '开启后，系统会定期清理超过阈值的普通用户。',
+      threshold: '不活跃天数阈值',
+      thresholdHelp: '超过 N 天未登录的普通用户会被清理，其网络与设备一并删除。',
+      thresholdUnit: '天',
+      manual: '手动清理',
+      clean: '清理',
+      success: '清理完成。'
     }
-} 
+  },
+  components: {
+    sider: {
+      statistics: '统计',
+      network: '网络',
+      device: '设备',
+      route: '路由',
+      user: '用户',
+      setting: '设置',
+      logout: '退出登录'
+    },
+    footer: {
+      copyright: 'Cacao © {year}'
+    },
+    languageSwitch: {
+      label: '切换语言'
+    }
+  }
+}
