@@ -301,6 +301,10 @@ const submitRoute = async () => {
     message.error(t('route.invalidDestinationCidr'))
     return
   }
+  if (!parseIPv4(state.nexthop)) {
+    message.error(t('route.invalidNextHop'))
+    return
+  }
   if (state.excludes.some((cidr) => !subnetOf(state.devcidr, cidr))) {
     message.error(t('route.excludeOutOfRange'))
     return
