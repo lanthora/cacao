@@ -5,6 +5,18 @@
       <page-header :title="$t('statistics.title')" :subtitle="$t('statistics.subtitle')" />
       <a-layout-content :style="{ margin: '24px 16px 0' }">
         <div :style="{ padding: '24px', background: '#fff' }">
+          <a-alert
+            v-if="loadError"
+            type="error"
+            show-icon
+            :message="$t('statistics.loadFailed')"
+            :style="{ marginBottom: '16px' }"
+          >
+            <template #action>
+              <a-button size="small" @click="getUserInformation">{{ $t('common.retry') }}</a-button>
+            </template>
+          </a-alert>
+          <p class="table-note">{{ $t('statistics.note') }}</p>
           <a-row>
             <a-col :xs="24" :sm="24" :md="12" :lg="6">
               <a-statistic :title="$t('statistics.columns.net')" :value="statistics.netnum" />
@@ -13,10 +25,16 @@
               <a-statistic :title="$t('statistics.columns.device')" :value="statistics.devnum" />
             </a-col>
             <a-col :xs="24" :sm="24" :md="12" :lg="6">
-              <a-statistic :title="$t('statistics.columns.rx')" :value="statistics.rxsum" />
+              <a-statistic
+                :title="$t('statistics.columns.rx')"
+                :value="formatBytes(statistics.rxsum)"
+              />
             </a-col>
             <a-col :xs="24" :sm="24" :md="12" :lg="6">
-              <a-statistic :title="$t('statistics.columns.tx')" :value="statistics.txsum" />
+              <a-statistic
+                :title="$t('statistics.columns.tx')"
+                :value="formatBytes(statistics.txsum)"
+              />
             </a-col>
           </a-row>
         </div>
@@ -28,13 +46,15 @@
 
 <script setup>
 import axios from 'axios'
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import { formatBytes } from '../utils/format'
 
+const loadError = ref(false)
 const statistics = ref({
-  netnum: '',
-  devnum: '',
-  rxsum: '',
-  txsum: ''
+  netnum: 0,
+  devnum: 0,
+  rxsum: 0,
+  txsum: 0
 })
 
 onMounted(() => {
@@ -42,10 +62,25 @@ onMounted(() => {
 })
 
 const getUserInformation = async () => {
-  const response = await axios.post('/api/user/statistics')
-  const status = response.data.status
-  if (status == 0) {
+  loadError.value = false
+  try {
+    const response = await axios.post('/api/user/statistics')
+    if (response.data.status !== 0) {
+      loadError.value = true
+      return
+    }
     statistics.value = response.data.data
+  } catch {
+    loadError.value = true
   }
 }
 </script>
+
+<style scoped>
+.table-note {
+  margin: 0 0 12px;
+  color: #78858d;
+  font-size: 12px;
+  line-height: 1.7;
+}
+</style>

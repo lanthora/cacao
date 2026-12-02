@@ -5,29 +5,56 @@
       <page-header :title="$t('route.title')" :subtitle="$t('route.subtitle')" />
       <a-layout-content :style="{ margin: '24px 16px 0' }">
         <div :style="{ padding: '24px', background: '#fff' }">
+          <a-alert
+            v-if="loadError"
+            type="error"
+            show-icon
+            :message="$t('route.loadFailed')"
+            :style="{ marginBottom: '16px' }"
+          >
+            <template #action>
+              <a-button size="small" @click="reload">{{ $t('common.retry') }}</a-button>
+            </template>
+          </a-alert>
           <a-space style="margin-bottom: 16px">
             <a-button type="primary" @click="openRouteDialog">
               {{ $t('route.add') }}
             </a-button>
           </a-space>
           <a-table :columns="routeColumns" :dataSource="routeSource" :scroll="{ x: 'max-content' }">
+            <template #emptyText>
+              <a-empty :description="$t('route.empty')" />
+            </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
                 <a-space wrap>
                   <a-button type="primary" size="small" @click="editRoute(record)">
                     {{ $t('route.edit') }}
                   </a-button>
-                  <a-button danger type="primary" size="small" @click="deleteRoute(record)">
-                    {{ $t('route.delete') }}
-                  </a-button>
+                  <a-popconfirm
+                    :title="$t('route.confirmDelete')"
+                    :ok-text="$t('common.delete')"
+                    :cancel-text="$t('common.cancel')"
+                    @confirm="deleteRoute(record)"
+                  >
+                    <a-button danger type="primary" size="small">
+                      {{ $t('route.delete') }}
+                    </a-button>
+                  </a-popconfirm>
                 </a-space>
               </template>
             </template>
           </a-table>
         </div>
-        <a-modal v-model:open="routeDialogOpen" :title="routeDialogTitle" @ok="submitRoute">
-          <a-form :model="routeDialogState" :style="{ margin: '24px 0 0' }">
-            <a-form-item>
+        <a-modal
+          v-model:open="routeDialogOpen"
+          :title="routeDialogTitle"
+          :ok-text="$t('common.save')"
+          :cancel-text="$t('common.cancel')"
+          @ok="submitRoute"
+        >
+          <a-form :model="routeDialogState" layout="vertical" :style="{ margin: '16px 0 0' }">
+            <a-form-item :label="$t('route.columns.network')">
               <a-select
                 ref="select"
                 v-model:value="routeDialogState.netid"
@@ -36,13 +63,13 @@
               >
               </a-select>
             </a-form-item>
-            <a-form-item>
-              <a-input 
-                v-model:value="routeDialogState.devcidr" 
+            <a-form-item :label="$t('route.columns.device')" :extra="$t('route.deviceHelp')">
+              <a-input
+                v-model:value="routeDialogState.devcidr"
                 :placeholder="$t('route.placeholder.device')"
               />
             </a-form-item>
-            <a-form-item>
+            <a-form-item :label="$t('route.columns.excludes')" :extra="$t('route.excludesHelp')">
               <div style="display: flex; gap: 8px">
                 <a-input
                   v-model:value="excludeInput"
@@ -52,9 +79,7 @@
                 />
                 <a-button type="primary" @click="addExclude">{{ $t('route.addExclude') }}</a-button>
               </div>
-            </a-form-item>
-            <a-form-item v-if="routeDialogState.excludes.length">
-              <a-space wrap>
+              <a-space v-if="routeDialogState.excludes.length" wrap style="margin-top: 8px">
                 <a-tag
                   v-for="cidr in routeDialogState.excludes"
                   :key="cidr"
@@ -65,19 +90,22 @@
                 </a-tag>
               </a-space>
             </a-form-item>
-            <a-form-item>
-              <a-input 
-                v-model:value="routeDialogState.dstcidr" 
+            <a-form-item
+              :label="$t('route.columns.destination')"
+              :extra="$t('route.destinationHelp')"
+            >
+              <a-input
+                v-model:value="routeDialogState.dstcidr"
                 :placeholder="$t('route.placeholder.destination')"
               />
             </a-form-item>
-            <a-form-item>
-              <a-input 
-                v-model:value="routeDialogState.nexthop" 
+            <a-form-item :label="$t('route.columns.nextHop')" :extra="$t('route.nextHopHelp')">
+              <a-input
+                v-model:value="routeDialogState.nexthop"
                 :placeholder="$t('route.placeholder.nextHop')"
               />
             </a-form-item>
-            <a-form-item>
+            <a-form-item :label="$t('route.columns.priority')" :extra="$t('route.priorityHelp')">
               <a-input-number
                 style="width: 100%"
                 :controls="false"
@@ -98,11 +126,14 @@ import axios from 'axios'
 import { message } from 'ant-design-vue'
 import { onMounted, onBeforeMount, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { describeStatus } from '../i18n/status'
 
 const { t } = useI18n()
 
 const parseIPv4 = (s) => {
-  const parts = String(s || '').trim().split('.')
+  const parts = String(s || '')
+    .trim()
+    .split('.')
   if (parts.length !== 4) return null
   const nums = parts.map((p) => Number(p))
   if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null
@@ -189,7 +220,7 @@ const routeColumns = computed(() => [
     align: 'center',
     customRender: (text) => {
       const list = text.value || []
-      return list.join(', ')
+      return list.length ? list.join(', ') : t('common.emptyValue')
     }
   },
   {
@@ -218,16 +249,27 @@ const routeColumns = computed(() => [
 ])
 
 const routeDialogOpen = ref(false)
+const loadError = ref(false)
 
 const routeSource = ref([])
 
 const updateRouteSource = async () => {
-  const response = await axios.post('/api/route/show')
-
-  const status = response.data.status
-  if (status == 0) {
+  loadError.value = false
+  try {
+    const response = await axios.post('/api/route/show')
+    if (response.data.status !== 0) {
+      loadError.value = true
+      return
+    }
     routeSource.value = response.data.data.routes
+  } catch {
+    loadError.value = true
   }
+}
+
+const reload = () => {
+  updateRouteSource()
+  updateNetMap()
 }
 
 onMounted(() => {
@@ -235,7 +277,7 @@ onMounted(() => {
 })
 
 const routeDialogState = ref({
-  routeid: 0,
+  routeid: null,
   netid: 0,
   devcidr: '',
   excludes: [],
@@ -245,7 +287,7 @@ const routeDialogState = ref({
 })
 
 const routeDialogTitle = computed(() =>
-  routeDialogState.value.routeid != null ? t('route.editModalTitle') : t('route.modalTitle')
+  routeDialogState.value.routeid == null ? t('route.modalTitle') : t('route.editModalTitle')
 )
 
 const excludeInput = ref('')
@@ -310,41 +352,56 @@ const submitRoute = async () => {
     return
   }
 
-  if (state.routeid != null) {
-    const delResponse = await axios.post('/api/route/delete', {
-      routeid: state.routeid
+  const editing = state.routeid != null
+
+  try {
+    if (editing) {
+      const delResponse = await axios.post('/api/route/delete', {
+        routeid: state.routeid
+      })
+      if (delResponse.data.status !== 0) {
+        message.error(describeStatus(t, delResponse.data.status))
+        return
+      }
+    }
+
+    const response = await axios.post('/api/route/insert', {
+      netid: state.netid,
+      devaddr: device.addr,
+      devmask: device.mask,
+      dstaddr: destination.addr,
+      dstmask: destination.mask,
+      nexthop: state.nexthop,
+      priority: state.priority,
+      excludes: state.excludes
     })
-    if (delResponse.data.status != 0) {
+
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
       return
     }
-  }
 
-  const response = await axios.post('/api/route/insert', {
-    netid: state.netid,
-    devaddr: device ? device.addr : '',
-    devmask: device ? device.mask : '',
-    dstaddr: destination ? destination.addr : '',
-    dstmask: destination ? destination.mask : '',
-    nexthop: state.nexthop,
-    priority: state.priority,
-    excludes: state.excludes
-  })
-
-  const status = response.data.status
-  if (status == 0) {
     routeDialogOpen.value = false
-    updateRouteSource()
+    message.success(editing ? t('route.updated') : t('route.created'))
+    await updateRouteSource()
+  } catch {
+    message.error(t('auth.requestFailed'))
   }
 }
 
 const deleteRoute = async (record) => {
-  const response = await axios.post('/api/route/delete', {
-    routeid: record.routeid
-  })
-
-  const status = response.data.status
-  if (status == 0) {
-    updateRouteSource()
+  try {
+    const response = await axios.post('/api/route/delete', {
+      routeid: record.routeid
+    })
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
+      return
+    }
+    message.success(t('route.deleted'))
+    await updateRouteSource()
+  } catch {
+    message.error(t('auth.requestFailed'))
   }
 }
 
@@ -356,10 +413,12 @@ const getNetByID = (netid) => {
 }
 
 const updateNetMap = async () => {
-  const response = await axios.post('/api/net/show')
-
-  const status = response.data.status
-  if (status == 0) {
+  try {
+    const response = await axios.post('/api/net/show')
+    if (response.data.status !== 0) {
+      loadError.value = true
+      return
+    }
     const nets = response.data.data.nets
     netMap.value = new Map(
       nets.map(function (object) {
@@ -369,6 +428,8 @@ const updateNetMap = async () => {
     netOptions.value = nets.map(function (object) {
       return { label: object.netname, value: object.netid }
     })
+  } catch {
+    loadError.value = true
   }
 }
 onBeforeMount(() => {

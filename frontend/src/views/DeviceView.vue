@@ -5,12 +5,27 @@
       <page-header :title="$t('device.title')" :subtitle="$t('device.subtitle')" />
       <a-layout-content :style="{ margin: '24px 16px 0' }">
         <div :style="{ padding: '24px', background: '#fff' }">
+          <a-alert
+            v-if="loadError"
+            type="error"
+            show-icon
+            :message="$t('device.loadFailed')"
+            :style="{ marginBottom: '16px' }"
+          >
+            <template #action>
+              <a-button size="small" @click="reload">{{ $t('common.retry') }}</a-button>
+            </template>
+          </a-alert>
+          <p class="table-note">{{ $t('device.note') }}</p>
           <a-table
             row-key="devid"
             :columns="deviceColumns"
             :dataSource="deviceSource"
             :scroll="{ x: 'max-content' }"
           >
+            <template #emptyText>
+              <a-empty :description="$t('device.empty')" />
+            </template>
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'action'">
                 <a-space wrap>
@@ -18,9 +33,9 @@
                     {{ $t('device.edit') }}
                   </a-button>
                   <a-popconfirm
-                    :title="$t('device.confirmDelete')"
-                    :ok-text="$t('device.yes')"
-                    :cancel-text="$t('device.no')"
+                    :title="$t('device.confirmDelete', { hostname: record.hostname })"
+                    :ok-text="$t('common.delete')"
+                    :cancel-text="$t('common.cancel')"
                     @confirm="deleteDevice(record)"
                   >
                     <a-button danger type="primary" size="small">
@@ -72,17 +87,23 @@
 
 <script setup>
 import axios from 'axios'
+import { message } from 'ant-design-vue'
 import { onMounted, onBeforeMount, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { describeStatus } from '../i18n/status'
+import { formatBytes } from '../utils/format'
 
 const { t } = useI18n()
+
+const emptyValue = () => t('common.emptyValue')
 
 const deviceColumns = computed(() => [
   {
     title: t('device.columns.hostname'),
     dataIndex: 'hostname',
     key: 'hostname',
-    align: 'center'
+    align: 'center',
+    customRender: (text) => text.value || emptyValue()
   },
   {
     title: t('device.columns.network'),
@@ -91,7 +112,7 @@ const deviceColumns = computed(() => [
     align: 'center',
     customRender: (text) => {
       var net = getNetByID(text.value)
-      return net ? net.netname : ''
+      return net ? net.netname : emptyValue()
     },
     sorter: (a, b) => a.netid - b.netid
   },
@@ -107,6 +128,7 @@ const deviceColumns = computed(() => [
     dataIndex: 'country',
     key: 'country',
     align: 'center',
+    customRender: (text) => text.value || emptyValue(),
     sorter: (a, b) => a.country.localeCompare(b.country)
   },
   {
@@ -114,6 +136,7 @@ const deviceColumns = computed(() => [
     dataIndex: 'region',
     key: 'region',
     align: 'center',
+    customRender: (text) => text.value || emptyValue(),
     sorter: (a, b) => {
       const tmp = a.country.localeCompare(b.country)
       if (tmp == 0) {
@@ -127,7 +150,7 @@ const deviceColumns = computed(() => [
     dataIndex: 'rx',
     key: 'rx',
     align: 'center',
-    customRender: (text) => formatRxTx(text.value),
+    customRender: (text) => formatBytes(text.value),
     sorter: (a, b) => a.rx - b.rx
   },
   {
@@ -135,7 +158,7 @@ const deviceColumns = computed(() => [
     dataIndex: 'tx',
     key: 'tx',
     align: 'center',
-    customRender: (text) => formatRxTx(text.value),
+    customRender: (text) => formatBytes(text.value),
     sorter: (a, b) => a.tx - b.tx
   },
   {
@@ -153,6 +176,7 @@ const deviceColumns = computed(() => [
     dataIndex: 'os',
     key: 'os',
     align: 'center',
+    customRender: (text) => text.value || emptyValue(),
     sorter: (a, b) => a.os.localeCompare(b.os)
   },
   {
@@ -160,6 +184,7 @@ const deviceColumns = computed(() => [
     dataIndex: 'version',
     key: 'version',
     align: 'center',
+    customRender: (text) => text.value || emptyValue(),
     sorter: (a, b) => compareDottedDecimal(a.version, b.version)
   },
   {
@@ -176,19 +201,10 @@ const deviceColumns = computed(() => [
   }
 ])
 
-const formatRxTx = (value) => {
-  var cnt = 0
-  var unit = ['B', 'KB', 'MB', 'GB', 'TB', 'EB']
-  while (value > 1024) {
-    cnt += 1
-    value /= 1024
-  }
-  return value.toFixed(3) + ' ' + unit[cnt]
-}
-
 const deviceSource = ref([])
 const deviceDialogOpen = ref(false)
 const deviceSaving = ref(false)
+const loadError = ref(false)
 const deviceError = ref('')
 const deviceDialog = ref({ devid: 0, netid: 0, hostname: '', ip: '' })
 
@@ -217,16 +233,11 @@ const saveDevice = async () => {
       ip
     })
     if (response.data.status !== 0) {
-      deviceError.value = t(
-        {
-          'invalid ip address': 'device.invalidIP',
-          'device ip already in use': 'device.ipConflict',
-          'device not exists': 'device.notExists'
-        }[response.data.msg] || 'device.updateFailed'
-      )
+      deviceError.value = describeStatus(t, response.data.status)
       return
     }
     deviceDialogOpen.value = false
+    message.success(t('device.updateSuccess'))
     await updateDeviceSource()
   } catch {
     deviceError.value = t('auth.requestFailed')
@@ -236,12 +247,22 @@ const saveDevice = async () => {
 }
 
 const updateDeviceSource = async () => {
-  const response = await axios.post('/api/device/show')
-
-  const status = response.data.status
-  if (status == 0) {
+  loadError.value = false
+  try {
+    const response = await axios.post('/api/device/show')
+    if (response.data.status !== 0) {
+      loadError.value = true
+      return
+    }
     deviceSource.value = response.data.data.devices
+  } catch {
+    loadError.value = true
   }
+}
+
+const reload = () => {
+  updateDeviceSource()
+  updateNetMap()
 }
 
 const netMap = ref(new Map())
@@ -251,8 +272,8 @@ const getNetByID = (netid) => {
 }
 
 const compareDottedDecimal = (a, b) => {
-  const lista = a.split('.')
-  const listb = b.split('.')
+  const lista = String(a || '').split('.')
+  const listb = String(b || '').split('.')
 
   for (let i = 0; i < Math.max(lista.length, listb.length); i++) {
     const itema = parseInt(lista[i] || '0', 10)
@@ -269,27 +290,33 @@ const compareDottedDecimal = (a, b) => {
 }
 
 const updateNetMap = async () => {
-  const response = await axios.post('/api/net/show')
-
-  const status = response.data.status
-  if (status == 0) {
+  try {
+    const response = await axios.post('/api/net/show')
+    if (response.data.status !== 0) return
     const nets = response.data.data.nets
     netMap.value = new Map(
       nets.map(function (object) {
         return [object.netid, object]
       })
     )
+  } catch {
+    // The device list alert already covers connectivity problems.
   }
 }
 
 const deleteDevice = async (record) => {
-  const response = await axios.post('/api/device/delete', {
-    devid: record.devid
-  })
-
-  const status = response.data.status
-  if (status == 0) {
-    updateDeviceSource()
+  try {
+    const response = await axios.post('/api/device/delete', {
+      devid: record.devid
+    })
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
+      return
+    }
+    message.success(t('device.deleted'))
+    await updateDeviceSource()
+  } catch {
+    message.error(t('auth.requestFailed'))
   }
 }
 
@@ -301,3 +328,12 @@ onMounted(() => {
   updateDeviceSource()
 })
 </script>
+
+<style scoped>
+.table-note {
+  margin: 0 0 12px;
+  color: #78858d;
+  font-size: 12px;
+  line-height: 1.7;
+}
+</style>

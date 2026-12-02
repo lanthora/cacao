@@ -4,15 +4,19 @@
       type="text"
       shape="circle"
       class="language-switch"
-      aria-label="Language / 语言"
-      title="Language / 语言"
+      :aria-label="$t('components.languageSwitch.label')"
+      :title="$t('components.languageSwitch.label')"
       aria-haspopup="menu"
       :aria-expanded="open"
     >
       <template #icon><global-outlined /></template>
     </a-button>
     <template #overlay>
-      <a-menu :selected-keys="[locale]" aria-label="Language / 语言" @click="handleLangChange">
+      <a-menu
+        :selected-keys="[locale]"
+        :aria-label="$t('components.languageSwitch.label')"
+        @click="handleLangChange"
+      >
         <a-menu-item key="zh-CN">中文</a-menu-item>
         <a-menu-item key="en-US">English</a-menu-item>
       </a-menu>

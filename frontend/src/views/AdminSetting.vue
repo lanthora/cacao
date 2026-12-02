@@ -15,6 +15,20 @@
               <div class="intro-symbol" aria-hidden="true"><setting-outlined /></div>
             </header>
 
+            <a-alert
+              v-if="basicLoadError"
+              type="error"
+              show-icon
+              :message="$t('adminSetting.design.basicLoadFailed')"
+              class="load-error"
+            >
+              <template #action>
+                <a-button size="small" @click="getBasicConfig">{{
+                  $t('adminSetting.design.retry')
+                }}</a-button>
+              </template>
+            </a-alert>
+
             <section class="preferences-grid" :aria-label="$t('adminSetting.design.preferences')">
               <article class="preference-card">
                 <div class="card-heading">
@@ -25,7 +39,10 @@
                   </div>
                 </div>
                 <div class="setting-row">
-                  <label for="open-register">{{ $t('adminSetting.register.allowed') }}</label>
+                  <div class="setting-label">
+                    <label for="open-register">{{ $t('adminSetting.register.allowed') }}</label>
+                    <p class="row-help">{{ $t('adminSetting.register.allowedHelp') }}</p>
+                  </div>
                   <a-switch
                     id="open-register"
                     v-model:checked="openRegister"
@@ -34,7 +51,12 @@
                   />
                 </div>
                 <div class="setting-row">
-                  <label for="register-interval">{{ $t('adminSetting.register.interval') }}</label>
+                  <div class="setting-label">
+                    <label for="register-interval">{{
+                      $t('adminSetting.register.interval')
+                    }}</label>
+                    <p class="row-help">{{ $t('adminSetting.register.intervalHelp') }}</p>
+                  </div>
                   <a-input-number
                     id="register-interval"
                     v-model:value="registerInterval"
@@ -61,7 +83,10 @@
                   </div>
                 </div>
                 <div class="setting-row">
-                  <label for="auto-clean">{{ $t('adminSetting.userClean.auto') }}</label>
+                  <div class="setting-label">
+                    <label for="auto-clean">{{ $t('adminSetting.userClean.auto') }}</label>
+                    <p class="row-help">{{ $t('adminSetting.userClean.autoHelp') }}</p>
+                  </div>
                   <a-switch
                     id="auto-clean"
                     v-model:checked="autoCleanUser"
@@ -70,9 +95,12 @@
                   />
                 </div>
                 <div class="setting-row">
-                  <label for="inactive-threshold">{{
-                    $t('adminSetting.userClean.threshold')
-                  }}</label>
+                  <div class="setting-label">
+                    <label for="inactive-threshold">{{
+                      $t('adminSetting.userClean.threshold')
+                    }}</label>
+                    <p class="row-help">{{ $t('adminSetting.userClean.thresholdHelp') }}</p>
+                  </div>
                   <a-input-number
                     id="inactive-threshold"
                     v-model:value="inactiveUserThreshold"
@@ -90,7 +118,11 @@
                 <div class="cleanup-footer">
                   <span>{{ $t('adminSetting.userClean.manual') }}</span>
                   <a-popconfirm
-                    :title="$t('adminSetting.design.cleanConfirm')"
+                    :title="
+                      $t('adminSetting.design.cleanConfirm', {
+                        days: inactiveUserThreshold ?? '—'
+                      })
+                    "
                     :ok-text="$t('adminSetting.userClean.clean')"
                     :cancel-text="$t('adminSetting.design.cancel')"
                     @confirm="cleanInactiveUser"
@@ -166,7 +198,7 @@
                         <label :for="`${config.type}-interval`">{{
                           $t('adminSetting.geoDB.interval')
                         }}</label>
-                        <p class="field-help">{{ $t('adminSetting.design.disableHelp') }}</p>
+                        <p class="field-help">{{ $t('adminSetting.geoDB.intervalHelp') }}</p>
                       </div>
                       <a-input-number
                         :id="`${config.type}-interval`"
@@ -184,7 +216,7 @@
                       <div>
                         <span>{{ $t('adminSetting.geoDB.lastSuccess') }}</span
                         ><time v-if="config.lastSuccessAt" :datetime="config.lastSuccessAt">{{
-                          new Date(config.lastSuccessAt).toLocaleString()
+                          formatTime(config.lastSuccessAt)
                         }}</time
                         ><strong v-else>{{ $t('adminSetting.geoDB.never') }}</strong>
                       </div>
@@ -258,18 +290,18 @@ import axios from 'axios'
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
+import { describeStatus } from '../i18n/status'
 
-const { t } = useI18n()
+const { t, locale } = useI18n({ useScope: 'global' })
 
-onBeforeUnmount(() => {
-  clearTimeout(registerIntervalTimer)
-  clearTimeout(inactiveUserThresholdTimer)
-})
+const formatTime = (value) => new Date(value).toLocaleString(locale.value)
 
 const geoDBConfigs = ref([])
 const geoDBLoading = ref(true)
 const geoDBLoadError = ref(false)
 const cleaningUsers = ref(false)
+const basicLoadError = ref(false)
+
 const geoDBStatus = (config) => {
   if (config.updating) return 'updating'
   if (config.error) return 'updateError'
@@ -284,7 +316,10 @@ const getGeoDBConfig = async () => {
   geoDBLoadError.value = false
   try {
     const { data } = await axios.post('/api/admin/getGeoDBConfig')
-    if (data.status !== 0) throw new Error(data.msg)
+    if (data.status !== 0) {
+      geoDBLoadError.value = true
+      return
+    }
     geoDBConfigs.value = data.data.configs.map((config) => ({
       ...config,
       savedURL: config.downloadURL,
@@ -293,9 +328,8 @@ const getGeoDBConfig = async () => {
       updating: false,
       error: ''
     }))
-  } catch (error) {
+  } catch {
     geoDBLoadError.value = true
-    message.error(error.message || t('adminSetting.geoDB.failed'))
   } finally {
     geoDBLoading.value = false
   }
@@ -314,13 +348,18 @@ const saveGeoDBConfig = async (config) => {
       downloadURL: config.downloadURL.trim(),
       updateIntervalHours: config.updateIntervalHours
     })
-    if (data.status !== 0) throw new Error(data.msg)
+    if (data.status !== 0) {
+      config.error =
+        data.status === 3 ? t('adminSetting.geoDB.invalidConfig') : describeStatus(t, data.status)
+      message.error(config.error)
+      return
+    }
     config.downloadURL = config.downloadURL.trim()
     config.savedURL = config.downloadURL
     config.savedInterval = config.updateIntervalHours
     message.success(t('adminSetting.geoDB.saved'))
-  } catch (error) {
-    config.error = error.message || t('adminSetting.geoDB.failed')
+  } catch {
+    config.error = t('auth.requestFailed')
     message.error(config.error)
   } finally {
     config.saving = false
@@ -336,11 +375,15 @@ const updateGeoDB = async (config) => {
       { type: config.type },
       { timeout: 310000 }
     )
-    if (data.status !== 0) throw new Error(data.msg)
+    if (data.status !== 0) {
+      config.error = describeStatus(t, data.status)
+      message.error(config.error)
+      return
+    }
     config.lastSuccessAt = data.data.lastSuccessAt
     message.success(t('adminSetting.geoDB.updated'))
-  } catch (error) {
-    config.error = error.message || t('adminSetting.geoDB.failed')
+  } catch {
+    config.error = t('auth.requestFailed')
     message.error(config.error)
   } finally {
     config.updating = false
@@ -348,92 +391,134 @@ const updateGeoDB = async (config) => {
 }
 
 const openRegister = ref()
+const openRegisterSaved = ref()
 const registerInterval = ref()
-var registerIntervalTimer = null
-
+const registerIntervalSaved = ref()
 const autoCleanUser = ref()
+const autoCleanUserSaved = ref()
 const inactiveUserThreshold = ref()
+const inactiveUserThresholdSaved = ref()
+
+var registerIntervalTimer = null
 var inactiveUserThresholdTimer = null
+
+const loadConfig = async (url, apply) => {
+  try {
+    const response = await axios.post(url)
+    if (response.data.status !== 0) return false
+    apply(response.data.data)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const getBasicConfig = async () => {
+  basicLoadError.value = false
+  const results = await Promise.all([
+    loadConfig('/api/admin/getOpenRegisterConfig', (data) => {
+      openRegister.value = data.openreg
+      openRegisterSaved.value = data.openreg
+    }),
+    loadConfig('/api/admin/getRegisterIntervalConfig', (data) => {
+      registerInterval.value = data.reginterval
+      registerIntervalSaved.value = data.reginterval
+    }),
+    loadConfig('/api/admin/getAutoCleanUserConfig', (data) => {
+      autoCleanUser.value = data.autoCleanUser
+      autoCleanUserSaved.value = data.autoCleanUser
+    }),
+    loadConfig('/api/admin/getInactiveUserThresholdConfig', (data) => {
+      inactiveUserThreshold.value = data.inactiveUserThreshold
+      inactiveUserThresholdSaved.value = data.inactiveUserThreshold
+    })
+  ])
+  if (results.includes(false)) basicLoadError.value = true
+}
+
+onBeforeUnmount(() => {
+  clearTimeout(registerIntervalTimer)
+  clearTimeout(inactiveUserThresholdTimer)
+})
 
 onMounted(() => {
   getGeoDBConfig()
-  getOpenRegisterConfig()
-  getRegisterIntervalConfig()
-  getAutoCleanUserConfig()
-  getInactiveUserThresholdConfig()
+  getBasicConfig()
 })
 
-const getOpenRegisterConfig = async () => {
-  const response = await axios.post('/api/admin/getOpenRegisterConfig')
-  const status = response.data.status
-  if (status == 0) {
-    openRegister.value = response.data.data.openreg
-  }
-}
+const saveFailed = () => message.error(t('adminSetting.design.saveFailed'))
 
 const setOpenRegisterConfig = async () => {
-  const response = await axios.post('/api/admin/setOpenRegisterConfig', {
-    openreg: openRegister.value
-  })
-  const status = response.data.status
-  if (status != 0) {
-    openRegister.value = !openRegister.value
-  }
-}
-
-const getRegisterIntervalConfig = async () => {
-  const response = await axios.post('/api/admin/getRegisterIntervalConfig')
-  const status = response.data.status
-  if (status == 0) {
-    registerInterval.value = response.data.data.reginterval
-  }
-}
-
-const setRegisterIntervalConfig = async () => {
-  if (registerIntervalTimer) {
-    clearTimeout(registerIntervalTimer)
-  }
-  registerIntervalTimer = setTimeout(() => {
-    axios.post('/api/admin/setRegisterIntervalConfig', {
-      reginterval: registerInterval.value
+  try {
+    const response = await axios.post('/api/admin/setOpenRegisterConfig', {
+      openreg: openRegister.value
     })
+    if (response.data.status !== 0) {
+      openRegister.value = openRegisterSaved.value
+      saveFailed()
+      return
+    }
+    openRegisterSaved.value = openRegister.value
+  } catch {
+    openRegister.value = openRegisterSaved.value
+    saveFailed()
+  }
+}
+
+const setRegisterIntervalConfig = () => {
+  clearTimeout(registerIntervalTimer)
+  registerIntervalTimer = setTimeout(async () => {
+    try {
+      const response = await axios.post('/api/admin/setRegisterIntervalConfig', {
+        reginterval: registerInterval.value
+      })
+      if (response.data.status !== 0) {
+        registerInterval.value = registerIntervalSaved.value
+        saveFailed()
+        return
+      }
+      registerIntervalSaved.value = registerInterval.value
+    } catch {
+      registerInterval.value = registerIntervalSaved.value
+      saveFailed()
+    }
   }, 1000)
 }
 
-const getAutoCleanUserConfig = async () => {
-  const response = await axios.post('/api/admin/getAutoCleanUserConfig')
-  const status = response.data.status
-  if (status == 0) {
-    autoCleanUser.value = response.data.data.autoCleanUser
-  }
-}
-
 const setAutoCleanUserConfig = async () => {
-  const response = await axios.post('/api/admin/setAutoCleanUserConfig', {
-    autoCleanUser: autoCleanUser.value
-  })
-  const status = response.data.status
-  if (status != 0) {
-    autoCleanUser.value = !autoCleanUser.value
-  }
-}
-
-const getInactiveUserThresholdConfig = async () => {
-  const response = await axios.post('/api/admin/getInactiveUserThresholdConfig')
-  const status = response.data.status
-  if (status == 0) {
-    inactiveUserThreshold.value = response.data.data.inactiveUserThreshold
-  }
-}
-
-const setInactiveUserThresholdConfig = async () => {
-  if (inactiveUserThresholdTimer) {
-    clearTimeout(inactiveUserThresholdTimer)
-  }
-  inactiveUserThresholdTimer = setTimeout(() => {
-    axios.post('/api/admin/setInactiveUserThresholdConfig', {
-      inactiveUserThreshold: inactiveUserThreshold.value
+  try {
+    const response = await axios.post('/api/admin/setAutoCleanUserConfig', {
+      autoCleanUser: autoCleanUser.value
     })
+    if (response.data.status !== 0) {
+      autoCleanUser.value = autoCleanUserSaved.value
+      saveFailed()
+      return
+    }
+    autoCleanUserSaved.value = autoCleanUser.value
+  } catch {
+    autoCleanUser.value = autoCleanUserSaved.value
+    saveFailed()
+  }
+}
+
+const setInactiveUserThresholdConfig = () => {
+  clearTimeout(inactiveUserThresholdTimer)
+  inactiveUserThresholdTimer = setTimeout(async () => {
+    try {
+      const response = await axios.post('/api/admin/setInactiveUserThresholdConfig', {
+        inactiveUserThreshold: inactiveUserThreshold.value
+      })
+      if (response.data.status !== 0) {
+        inactiveUserThreshold.value = inactiveUserThresholdSaved.value
+        saveFailed()
+        return
+      }
+      inactiveUserThresholdSaved.value = inactiveUserThreshold.value
+    } catch {
+      inactiveUserThreshold.value = inactiveUserThresholdSaved.value
+      saveFailed()
+    }
   }, 1000)
 }
 
@@ -441,9 +526,13 @@ const cleanInactiveUser = async () => {
   cleaningUsers.value = true
   try {
     const response = await axios.post('/api/admin/cleanInactiveUser')
-    if (response.data.status == 0) message.success(t('adminSetting.userClean.success'))
-  } catch (error) {
-    message.error(error.message)
+    if (response.data.status !== 0) {
+      message.error(describeStatus(t, response.data.status))
+      return
+    }
+    message.success(t('adminSetting.userClean.success'))
+  } catch {
+    message.error(t('auth.requestFailed'))
   } finally {
     cleaningUsers.value = false
   }
@@ -573,6 +662,15 @@ h2 {
 .setting-row :deep(.ant-input-number-group-wrapper) {
   width: 138px;
   flex-shrink: 0;
+}
+.setting-label {
+  min-width: 0;
+}
+.row-help {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #8a969e;
 }
 .card-note,
 .cleanup-footer {
