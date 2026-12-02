@@ -99,6 +99,7 @@ export default {
         delete: '删除',
         edit: '编辑',
         addExclude: '添加',
+        excludeOutOfRange: '排除的 CIDR 必须在设备 CIDR 范围内',
         modalTitle: '路由配置',
         editModalTitle: '编辑路由',
         columns: {

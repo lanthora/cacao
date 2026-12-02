@@ -95,6 +95,7 @@
 
 <script setup>
 import axios from 'axios'
+import { message } from 'ant-design-vue'
 import { onMounted, onBeforeMount, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -145,6 +146,23 @@ const formatCidr = (addr, mask) => {
   const prefix = maskToPrefix(mask)
   if (prefix == null) return addr || ''
   return `${addr}/${prefix}`
+}
+
+// subnetOf reports whether innerCidr lies entirely within outerCidr (both IPv4
+// CIDR strings). Mirrors api/route_cidr.go validateRouteExcludes.
+const subnetOf = (outerCidr, innerCidr) => {
+  const outer = parseCidr(outerCidr)
+  const inner = parseCidr(innerCidr)
+  if (!outer || !inner) return false
+  const outerPrefix = maskToPrefix(outer.mask)
+  const innerPrefix = maskToPrefix(inner.mask)
+  if (outerPrefix == null || innerPrefix == null) return false
+  if (innerPrefix < outerPrefix) return false
+  const outerMask = parseIPv4(outer.mask)
+  const outerNet = parseIPv4(outer.addr)
+  const innerNet = parseIPv4(inner.addr)
+  if (!outerMask || !outerNet || !innerNet) return false
+  return innerNet.map((n, i) => n & outerMask[i]).every((n, i) => n === outerNet[i])
 }
 
 const routeColumns = computed(() => [
@@ -272,6 +290,14 @@ const editRoute = (record) => {
 const submitRoute = async () => {
   const state = routeDialogState.value
 
+  const device = parseCidr(state.devcidr)
+  const destination = parseCidr(state.dstcidr)
+
+  if (device && state.excludes.some((cidr) => !subnetOf(state.devcidr, cidr))) {
+    message.error(t('route.excludeOutOfRange'))
+    return
+  }
+
   if (state.routeid != null) {
     const delResponse = await axios.post('/api/route/delete', {
       routeid: state.routeid
@@ -281,8 +307,6 @@ const submitRoute = async () => {
     }
   }
 
-  const device = parseCidr(state.devcidr)
-  const destination = parseCidr(state.dstcidr)
   const response = await axios.post('/api/route/insert', {
     netid: state.netid,
     devaddr: device ? device.addr : '',
