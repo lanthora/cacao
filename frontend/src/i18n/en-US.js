@@ -97,8 +97,10 @@ export default {
         subtitle: 'multiple local area network networking',
         add: 'Add',
         delete: 'Delete',
+        edit: 'Edit',
         addExclude: 'Add',
         modalTitle: 'Route',
+        editModalTitle: 'Edit Route',
         columns: {
             network: 'Network',
             device: 'Device CIDR',
