@@ -29,7 +29,7 @@ func init() {
 	statusMessage[UserNotExists] = "user not exists"
 	statusMessage[CannotDeleteAdmin] = "cannot delete admin"
 	statusMessage[InvalidIPAddress] = "invalid ip address"
-	statusMessage[RouteExcludeOutOfRange] = "exclude cidr must be inside the device address range"
+	statusMessage[RouteExcludeOutOfRange] = "exclude cidr must be inside one of the device address ranges"
 	statusMessage[RouteNotExists] = "route not exists"
 	statusMessage[DeviceNotExists] = "device not exists"
 	statusMessage[CannotDeleteOnlineDevice] = "cannot delete online device"

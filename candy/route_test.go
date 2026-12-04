@@ -29,6 +29,61 @@ func TestCIDRContains(t *testing.T) {
 	}
 }
 
+func TestUpdateSystemRouteMatchesMultipleForwardCIDRs(t *testing.T) {
+	user, network := runtimeAccount(t, "routemulti")
+	route := model.Route{
+		NetID:    network.ID,
+		DstAddr:  "10.0.0.0",
+		DstMask:  "255.0.0.0",
+		NextHop:  "192.168.202.1",
+		Priority: 1,
+	}
+	if !route.SetForwardCIDRs([]string{"192.168.202.0/28", "192.168.202.128/25"}) {
+		t.Fatal("SetForwardCIDRs rejected valid ranges")
+	}
+	if err := route.Create(); err != nil {
+		t.Fatal(err)
+	}
+
+	connect := deviceServer(t, user, network)
+
+	for _, device := range []struct {
+		vmac string
+		ip   string
+	}{
+		{"0000000000000041", "192.168.202.1"},
+		{"0000000000000042", "192.168.202.129"},
+	} {
+		client := connect(device.vmac)
+		if got := client.dhcp(device.ip + "/24"); got != device.ip+"/24" {
+			t.Fatalf("dhcp %s: %s", device.ip, got)
+		}
+		client.auth(device.ip)
+		waitDevice(t, network.ID, func(d model.Device) bool { return d.IP == device.ip && d.Online })
+		data, err := client.read()
+		if err != nil {
+			t.Fatalf("device %s read: %v", device.ip, err)
+		}
+		var header RouteMessage
+		if err := struc.Unpack(bytes.NewReader(data[:4]), &header); err != nil {
+			t.Fatal(err)
+		}
+		if header.Type != ROUTE || header.Size != 1 {
+			t.Fatalf("device %s route header=%+v", device.ip, header)
+		}
+	}
+
+	outside := connect("0000000000000043")
+	if got := outside.dhcp("192.168.202.64/24"); got != "192.168.202.64/24" {
+		t.Fatalf("outside dhcp: %s", got)
+	}
+	outside.auth("192.168.202.64")
+	waitDevice(t, network.ID, func(d model.Device) bool { return d.IP == "192.168.202.64" && d.Online })
+	if _, err := outside.read(); err == nil {
+		t.Fatal("device outside all device ranges received a route message")
+	}
+}
+
 func TestUpdateSystemRouteSkipsExcludedDevices(t *testing.T) {
 	user, network := runtimeAccount(t, "routeexclude")
 	route := model.Route{

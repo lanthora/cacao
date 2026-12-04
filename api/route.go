@@ -23,8 +23,7 @@ func RouteShow(c *gin.Context) {
 	type routeinfo struct {
 		RouteID  uint     `json:"routeid"`
 		NetID    uint     `json:"netid"`
-		DevAddr  string   `json:"devaddr"`
-		DevMask  string   `json:"devmask"`
+		CIDRs    []string `json:"cidrs"`
 		DstAddr  string   `json:"dstaddr"`
 		DstMask  string   `json:"dstmask"`
 		NextHop  string   `json:"nexthop"`
@@ -41,8 +40,7 @@ func RouteShow(c *gin.Context) {
 		response = append(response, routeinfo{
 			RouteID:  r.ID,
 			NetID:    r.NetID,
-			DevAddr:  r.DevAddr,
-			DevMask:  r.DevMask,
+			CIDRs:    r.ForwardCIDRs(),
 			DstAddr:  r.DstAddr,
 			DstMask:  r.DstMask,
 			NextHop:  r.NextHop,
@@ -61,8 +59,7 @@ func RouteInsert(c *gin.Context) {
 	defer candy.ConfigMu.Unlock()
 	var request struct {
 		NetID    uint     `json:"netid"`
-		DevAddr  string   `json:"devaddr"`
-		DevMask  string   `json:"devmask"`
+		CIDRs    []string `json:"cidrs"`
 		DstAddr  string   `json:"dstaddr"`
 		DstMask  string   `json:"dstmask"`
 		NextHop  string   `json:"nexthop"`
@@ -85,25 +82,33 @@ func RouteInsert(c *gin.Context) {
 		return
 	}
 
-	if notIPv4(request.DevAddr) || notIPv4(request.DevMask) || notIPv4(request.DstAddr) || notIPv4(request.DstMask) || notIPv4(request.NextHop) {
+	forwardCIDRs, ok := normalizeForwardCIDRs(request.CIDRs)
+	if !ok {
 		setErrorCode(c, InvalidIPAddress)
 		return
 	}
 
-	if !validateRouteExcludes(request.DevAddr, request.DevMask, request.Excludes) {
+	if notIPv4(request.DstAddr) || notIPv4(request.DstMask) || notIPv4(request.NextHop) {
+		setErrorCode(c, InvalidIPAddress)
+		return
+	}
+
+	if !validateRouteExcludes(forwardCIDRs, request.Excludes) {
 		setErrorCode(c, RouteExcludeOutOfRange)
 		return
 	}
 
 	routeModel := model.Route{
 		NetID:    request.NetID,
-		DevAddr:  request.DevAddr,
-		DevMask:  request.DevMask,
 		DstAddr:  request.DstAddr,
 		DstMask:  request.DstMask,
 		NextHop:  request.NextHop,
 		Priority: request.Priority,
 		Excludes: request.Excludes,
+	}
+	if !routeModel.SetForwardCIDRs(forwardCIDRs) {
+		setErrorCode(c, InvalidIPAddress)
+		return
 	}
 	if databaseError(c, routeModel.Create(c.Request.Context()), RouteNotExists) {
 		return
@@ -113,8 +118,7 @@ func RouteInsert(c *gin.Context) {
 	setResponseData(c, gin.H{
 		"routeid":  routeModel.ID,
 		"netid":    routeModel.NetID,
-		"devaddr":  routeModel.DevAddr,
-		"devmask":  routeModel.DevMask,
+		"cidrs":    routeModel.ForwardCIDRs(),
 		"dstaddr":  routeModel.DstAddr,
 		"dstmask":  routeModel.DstMask,
 		"nexthop":  routeModel.NextHop,
