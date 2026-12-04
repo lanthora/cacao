@@ -602,6 +602,50 @@ func (ws *candysocket) handleGeneralMessage(buffer []byte) error {
 	return nil
 }
 
+// routeCoversDevice reports whether the device with the given virtual IP
+// should receive the route. A route applies to devices inside any of its
+// device address ranges and outside every excluded range. Rows without a
+// parseable CIDR range keep the original address/netmask comparison.
+func routeCoversDevice(ip uint32, route model.Route) bool {
+	if cidrs := route.ForwardCIDRs(); len(cidrs) > 0 {
+		covered := false
+		for _, cidr := range cidrs {
+			if cidrContains(ip, cidr) {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			return false
+		}
+	} else {
+		addr, ok := routeIPv4(route.DevAddr)
+		if !ok {
+			return false
+		}
+		mask, ok := routeIPv4(route.DevMask)
+		if !ok || addr != mask&ip {
+			return false
+		}
+	}
+	for _, cidr := range route.Excludes {
+		if cidrContains(ip, cidr) {
+			return false
+		}
+	}
+	return true
+}
+
+// routeIPv4 converts a dotted-quad string to uint32. Unlike strIpToUint32 it
+// reports malformed input instead of terminating the process.
+func routeIPv4(value string) (uint32, bool) {
+	ip := net.ParseIP(value)
+	if ip == nil || ip.To4() == nil {
+		return 0, false
+	}
+	return binary.BigEndian.Uint32(ip.To4()), true
+}
+
 func (ws *candysocket) updateSystemRoute() error {
 	header := &RouteMessage{Type: ROUTE, Size: 0, Reserved: 0}
 	bodyBuffer := bytes.Buffer{}
@@ -612,19 +656,7 @@ func (ws *candysocket) updateSystemRoute() error {
 		return err
 	}
 	for _, route := range routes {
-		deviceAddr := strIpToUint32(route.DevAddr)
-		deviceMask := strIpToUint32(route.DevMask)
-		if deviceAddr != deviceMask&ws.dev.ip {
-			continue
-		}
-		excluded := false
-		for _, cidr := range route.Excludes {
-			if cidrContains(ws.dev.ip, cidr) {
-				excluded = true
-				break
-			}
-		}
-		if excluded {
+		if !routeCoversDevice(ws.dev.ip, route) {
 			continue
 		}
 		header.Size += 1

@@ -8,11 +8,15 @@ application tables.
 
 ## Schema evolution
 
-New model fields become new columns through AutoMigrate. For example, the
-exclude-CIDR feature adds an optional `routes.excludes` column (a JSON text array of
-excluded CIDRs); an existing `routes` table gains the column on first startup, and
-existing rows read back as an empty exclusion list. AutoMigrate is idempotent and
-additive: it never renames, retypes or removes columns or data.
+New model fields become new columns through AutoMigrate. The exclude-CIDR feature
+adds an optional `routes.excludes` column (a JSON text array of excluded CIDRs).
+Multi-range routing adds an optional `routes.dev_cidrs` column (a JSON text array of
+the device address ranges after the first one); the first range stays in
+`routes.dev_addr`/`routes.dev_mask`, so single-range rows keep the original
+representation and existing rows need no backfill. An existing `routes` table gains
+the columns on first startup, and existing rows read back with empty lists, which the
+model converts to the legacy single range. AutoMigrate is idempotent and additive: it
+never renames, retypes or removes columns or data.
 
 Storage initialization, schema validation and runtime startup run explicitly in
 that order. Importing a Go package does not open a database or start background jobs.

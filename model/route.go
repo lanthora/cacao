@@ -15,7 +15,12 @@ type Route struct {
 	DstMask  string
 	NextHop  string
 	Priority int
-	// Excludes lists CIDRs inside the DevAddr/DevMask range whose devices must
+	// DevCIDRs holds the additional device address ranges of a route that
+	// applies to more than one range. The first range is always kept in
+	// DevAddr/DevMask, so single-range rows keep the original representation.
+	// Stored as a JSON array in a single text column.
+	DevCIDRs []string `gorm:"column:dev_cidrs;type:text;serializer:json"`
+	// Excludes lists CIDRs inside the device address ranges whose devices must
 	// not receive this route. Stored as a JSON array in a single text column.
 	Excludes []string `gorm:"type:text;serializer:json"`
 }

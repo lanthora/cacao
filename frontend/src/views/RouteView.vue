@@ -64,10 +64,27 @@
               </a-select>
             </a-form-item>
             <a-form-item :label="$t('route.columns.device')" :extra="$t('route.deviceHelp')">
-              <a-input
-                v-model:value="routeDialogState.devcidr"
-                :placeholder="$t('route.placeholder.device')"
-              />
+              <div style="display: flex; gap: 8px">
+                <a-input
+                  v-model:value="deviceInput"
+                  :placeholder="$t('route.placeholder.device')"
+                  style="flex: 1"
+                  @press-enter="addDeviceCidr"
+                />
+                <a-button type="primary" @click="addDeviceCidr">{{
+                  $t('route.addDevice')
+                }}</a-button>
+              </div>
+              <a-space v-if="routeDialogState.cidrs.length" wrap style="margin-top: 8px">
+                <a-tag
+                  v-for="cidr in routeDialogState.cidrs"
+                  :key="cidr"
+                  closable
+                  @close="removeDeviceCidr(cidr)"
+                >
+                  {{ cidr }}
+                </a-tag>
+              </a-space>
             </a-form-item>
             <a-form-item :label="$t('route.columns.excludes')" :extra="$t('route.excludesHelp')">
               <div style="display: flex; gap: 8px">
@@ -179,6 +196,8 @@ const formatCidr = (addr, mask) => {
   return `${addr}/${prefix}`
 }
 
+const canonicalCidr = (parsed) => `${parsed.addr}/${maskToPrefix(parsed.mask)}`
+
 // subnetOf reports whether innerCidr lies entirely within outerCidr (both IPv4
 // CIDR strings). Mirrors api/route_cidr.go validateRouteExcludes.
 const subnetOf = (outerCidr, innerCidr) => {
@@ -211,7 +230,7 @@ const routeColumns = computed(() => [
     title: t('route.columns.device'),
     key: 'device',
     align: 'center',
-    customRender: ({ record }) => formatCidr(record.devaddr, record.devmask)
+    customRender: ({ record }) => (record.cidrs || []).join(', ')
   },
   {
     title: t('route.columns.excludes'),
@@ -279,7 +298,7 @@ onMounted(() => {
 const routeDialogState = ref({
   routeid: null,
   netid: 0,
-  devcidr: '',
+  cidrs: [],
   excludes: [],
   dstcidr: '',
   nexthop: '',
@@ -289,6 +308,25 @@ const routeDialogState = ref({
 const routeDialogTitle = computed(() =>
   routeDialogState.value.routeid == null ? t('route.modalTitle') : t('route.editModalTitle')
 )
+
+const deviceInput = ref('')
+
+const addDeviceCidr = () => {
+  const device = parseCidr(deviceInput.value)
+  if (!device) {
+    message.error(t('route.invalidDeviceCidr'))
+    return
+  }
+  const cidr = canonicalCidr(device)
+  if (!routeDialogState.value.cidrs.includes(cidr)) {
+    routeDialogState.value.cidrs.push(cidr)
+  }
+  deviceInput.value = ''
+}
+
+const removeDeviceCidr = (cidr) => {
+  routeDialogState.value.cidrs = routeDialogState.value.cidrs.filter((item) => item !== cidr)
+}
 
 const excludeInput = ref('')
 
@@ -308,7 +346,8 @@ const removeExclude = (cidr) => {
 const openRouteDialog = () => {
   routeDialogState.value.routeid = null
   routeDialogState.value.netid = null
-  routeDialogState.value.devcidr = null
+  routeDialogState.value.cidrs = []
+  deviceInput.value = ''
   routeDialogState.value.excludes = []
   excludeInput.value = ''
   routeDialogState.value.dstcidr = null
@@ -320,7 +359,8 @@ const openRouteDialog = () => {
 const editRoute = (record) => {
   routeDialogState.value.routeid = record.routeid
   routeDialogState.value.netid = record.netid
-  routeDialogState.value.devcidr = formatCidr(record.devaddr, record.devmask)
+  routeDialogState.value.cidrs = [...(record.cidrs || [])]
+  deviceInput.value = ''
   routeDialogState.value.excludes = [...(record.excludes || [])]
   excludeInput.value = ''
   routeDialogState.value.dstcidr = formatCidr(record.dstaddr, record.dstmask)
@@ -332,10 +372,14 @@ const editRoute = (record) => {
 const submitRoute = async () => {
   const state = routeDialogState.value
 
-  const device = parseCidr(state.devcidr)
+  const devices = state.cidrs.map(parseCidr)
   const destination = parseCidr(state.dstcidr)
 
-  if (!device) {
+  if (state.cidrs.length === 0) {
+    message.error(t('route.deviceCidrRequired'))
+    return
+  }
+  if (devices.some((device) => !device)) {
     message.error(t('route.invalidDeviceCidr'))
     return
   }
@@ -347,7 +391,7 @@ const submitRoute = async () => {
     message.error(t('route.invalidNextHop'))
     return
   }
-  if (state.excludes.some((cidr) => !subnetOf(state.devcidr, cidr))) {
+  if (state.excludes.some((cidr) => !state.cidrs.some((forward) => subnetOf(forward, cidr)))) {
     message.error(t('route.excludeOutOfRange'))
     return
   }
@@ -367,8 +411,7 @@ const submitRoute = async () => {
 
     const response = await axios.post('/api/route/insert', {
       netid: state.netid,
-      devaddr: device.addr,
-      devmask: device.mask,
+      cidrs: state.cidrs.map((cidr) => canonicalCidr(parseCidr(cidr))),
       dstaddr: destination.addr,
       dstmask: destination.mask,
       nexthop: state.nexthop,

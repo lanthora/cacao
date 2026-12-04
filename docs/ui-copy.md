@@ -62,7 +62,7 @@
 | 15 | UserNotExists | errors.userNotExists | 用户不存在，请刷新后重试。 |
 | 16 | CannotDeleteAdmin | errors.cannotDeleteAdmin | 管理员账号不可删除。 |
 | 17 | InvalidIPAddress | errors.invalidIp | IP 地址格式有误，请检查后重试。 |
-| 18 | RouteExcludeOutOfRange | errors.routeExcludeOutOfRange | 排除的 CIDR 必须位于设备地址段内。 |
+| 18 | RouteExcludeOutOfRange | errors.routeExcludeOutOfRange | 排除的 CIDR 必须位于某个设备地址段内。 |
 | 19 | RouteNotExists | errors.routeNotExists | 路由不存在，请刷新后重试。 |
 | 20 | DeviceNotExists | errors.deviceNotExists | 设备不存在或无权修改，请刷新设备列表。 |
 | 21 | CannotDeleteOnlineDevice | errors.cannotDeleteOnlineDevice | 设备在线，请断开连接后再删除。 |
@@ -87,7 +87,7 @@
 - 网络、路由、创建用户表单补齐 label；placeholder 只放示例。
 - 术语纠正：`DHCP` → 地址范围（CIDR）；`租期` → 保留天数（离线设备回收，不是 DHCP 租约）；`编辑` → 修改 IP；`接收/发送` → 累计接收/累计发送；`Net Name` → Network name。
 - 补齐说明文案：网络名称/密码/地址范围/广播/保留天数、路由 5 个字段、注册间隔（按 IP、0 不限制）、允许注册影响、用户清理范围与不可恢复、数据库 256 MiB 上限与更新周期语义、统计口径、设备时间与流量口径。
-- 路由「排除地址」按后端实际行为说明：它是设备地址段内**不接收该路由**的 IP 段（按设备自身虚拟 IP 匹配，见 `candy/websocket.go` 的 `updateSystemRoute`），不是目标子网过滤。
+- 路由「排除地址」按后端实际行为说明：它是设备地址段内**不接收该路由**的 IP 段（按设备自身虚拟 IP 匹配，见 `candy/websocket.go` 的 `routeCoversDevice`），不是目标子网过滤。
 - 设置页「每小时检查」与更新周期的关系写清；数据库区域注明需保存后生效。
 
 **行为层**
